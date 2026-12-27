@@ -1,5 +1,14 @@
 # NER field guide
 
+![Check which names a recognizer finds. Documents, recognition, evaluation.](docs/workflow.svg)
+
+With [uv](https://docs.astral.sh/uv/) and Make, run these commands from the repository root. Python 3.14 is the default.
+
+```sh
+make setup
+make test
+```
+
 Companion code for the article
 [NER Guide 2026: GLiNER, spaCy, Transformers, and LLMs](https://slavadubrov.com/blog/2026/04/02/ner-guide/).
 
