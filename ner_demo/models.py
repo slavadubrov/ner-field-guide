@@ -78,14 +78,17 @@ def load_gliner(name="gliner", download=False, device="cpu"):
     from transformers import AutoConfig, AutoTokenizer
 
     repo, revision = entry["backbone"]
-    pinned = dict(revision=revision, local_files_only=not download)
     tokenizer = (
         AutoTokenizer.from_pretrained(path, local_files_only=True)
         if (path / "tokenizer_config.json").exists()
-        else AutoTokenizer.from_pretrained(repo, **pinned)
+        else AutoTokenizer.from_pretrained(
+            repo, revision=revision, local_files_only=not download
+        )
     )
     config = json.loads((path / "gliner_config.json").read_text())
-    encoder = AutoConfig.from_pretrained(repo, **pinned).to_dict()
+    encoder = AutoConfig.from_pretrained(
+        repo, revision=revision, local_files_only=not download
+    ).to_dict()
     # Checkpoints that saved a resized embedding (gliner_small-v2.5: 128003 rows)
     # must keep that size, or the backbone default (128100) fails to load.
     if config.get("vocab_size", -1) > 0:
@@ -217,10 +220,15 @@ def make_runner(name, labels, download=False, device="cpu", threshold=0.5):
             pipeline,
         )
 
-        kwargs = dict(revision=entry["revision"], local_files_only=not download)
-        tokenizer = AutoTokenizer.from_pretrained(entry["checkpoint"], **kwargs)
+        tokenizer = AutoTokenizer.from_pretrained(
+            entry["checkpoint"],
+            revision=entry["revision"],
+            local_files_only=not download,
+        )
         model = AutoModelForTokenClassification.from_pretrained(
-            entry["checkpoint"], **kwargs
+            entry["checkpoint"],
+            revision=entry["revision"],
+            local_files_only=not download,
         )
         # "first": one tag per word, from its first sub-token (the BERT NER
         # setup). "simple" split words such as "Merkel" into "Merk" + "el".

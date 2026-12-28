@@ -76,14 +76,7 @@ def prf(tp, fp, fn):
     )
 
 
-def score(documents, records, labels):
-    """Missing/failed/skipped documents remain FN; duplicate spans add FP.
-
-    Unknown/duplicate result document IDs are protocol errors, never silently
-    scored. Invalid predictions add FP and cannot match gold. Headline metrics
-    are withheld if any planned document did not produce a valid complete result.
-    """
-    gold = validate_documents(documents, labels)
+def _index_records(gold, records):
     results = {}
     for row in records:
         key = row["document_id"]
@@ -94,6 +87,18 @@ def score(documents, records, labels):
         if not isinstance(row["entities"], list):
             raise ValueError("entities must be a list")
         results[key] = row
+    return results
+
+
+def score(documents, records, labels):
+    """Missing/failed/skipped documents remain FN; duplicate spans add FP.
+
+    Unknown/duplicate result document IDs are protocol errors, never silently
+    scored. Invalid predictions add FP and cannot match gold. Headline metrics
+    are withheld if any planned document did not produce a valid complete result.
+    """
+    gold = validate_documents(documents, labels)
+    results = _index_records(gold, records)
     counts = {label: [0, 0, 0] for label in labels}
     invalid = completed = failed = valid_docs = 0
     for doc_id, doc in gold.items():
@@ -157,13 +162,14 @@ def f1_interval(documents, records, labels, samples=1000, seed=0):
     The fixed seed draws the same document resamples for every model, so the
     intervals of models scored on one dataset are comparable.
     """
-    rows = {row["document_id"]: [row] for row in records}
+    gold = validate_documents(documents, labels)
+    rows = _index_records(gold, records)
     counts = [
         [
-            score([doc], rows.get(doc["document_id"], []), labels)["micro"][key]
+            score([doc], [rows[key_id]] if key_id in rows else [], labels)["micro"][key]
             for key in ("tp", "fp", "fn")
         ]
-        for doc in documents
+        for key_id, doc in gold.items()
     ]
     rng = random.Random(seed)
     totals = [

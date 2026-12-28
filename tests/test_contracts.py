@@ -89,6 +89,8 @@ class Contracts(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 score([doc], records, LABELS)
+            with self.assertRaises(ValueError):
+                f1_interval([doc], records, LABELS)
         m = score(
             [doc], [row(doc, [dict(doc["entities"][0], label="nonsense")])], LABELS
         )
