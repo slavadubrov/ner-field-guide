@@ -186,16 +186,16 @@ checkpoints.
 - All optional extras resolve together in `uv.lock`, so `uv sync --locked
   --all-extras` installs one consistent environment. `gliner2` is a separate extra
   because it adds `peft` and `accelerate`.
-- Pins: `gliner==0.2.29`, `gliner2[local]==2.1.0`, `transformers==5.1.0`,
-  `torch==2.11.0`, `onnxruntime==1.24.4`, `onnx==1.21.0`, `openai>=3.36.1,<4`.
-  `gliner` moved from 0.2.28, `gliner2` was added, and `openai` moved from 2.30.0
-  to 3.x; transformers stays at 5.1.0, inside the range both GLiNER packages
-  accept.
-- On Linux x86_64 the locked `torch==2.11.0` wheel from PyPI depends on CUDA
+- The current model extras pin `gliner==0.2.31`, `gliner2[local]==2.1.0`,
+  `transformers==5.27.1`, `torch==2.16.0`, `onnxruntime==1.24.4` and `onnx==1.24.0`.
+  GLiNER 0.2.31 permits the patched Transformers release. The lockfile uses a
+  separate release cutoff for that exact GLiNER pin. Recorded model scores
+  belong to the original environment. The CUDA wheels do not support s390x.
+- On Linux x86_64 the locked `torch==2.16.0` wheel from PyPI depends on CUDA
   libraries (`nvidia-*` packages, several GB), even for CPU-only use. Pointing
   torch at PyTorch's CPU index would change the lock for every user; that choice
   is left to the maintainer.
-- transformers 5.1.0 warns that the DeBERTa-v3 tokenizer has "an incorrect regex
+- The original transformers 5.1.0 environment warned that the DeBERTa-v3 tokenizer has "an incorrect regex
   pattern". The check flags any Hub tokenizer saved by transformers 4.57.2 or
   older; it applies no change unless `fix_mistral_regex=True` is passed. GLiNER
   results reproduce the article's numbers exactly with the warning present.
