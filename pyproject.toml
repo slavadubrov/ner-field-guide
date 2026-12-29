@@ -6,12 +6,11 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Viacheslav Dubrov" }]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 keywords = ["ner", "named-entity-recognition", "gliner", "evaluation", "onnx"]
 classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -45,14 +44,13 @@ requires = ["hatchling>=1.27"]  # PEP 639 license metadata
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["ner_demo", "scripts"]
+packages = ["ner_demo"]
 
 # Explicit list: hatchling ignores .git/info/exclude, so untracked local files
 # would otherwise end up in the sdist.
 [tool.hatch.build.targets.sdist]
 include = [
     "/ner_demo",
-    "/scripts",
     "/tests",
     "/docs",
     "/README.md",
@@ -64,10 +62,36 @@ include = [
 ]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pyrefly]
+preset = "basic"
+python-version = "3.12"
+# Packages of the extras. They are large, so `make types` does not install them.
+replace-imports-with-any = [
+    "dotenv.*",
+    "gliner.*",
+    "gliner2.*",
+    "huggingface_hub.*",
+    "onnx.*",
+    "onnxruntime.*",
+    "openai.*",
+    "pyarrow.*",
+    "transformers.*",
+]
+
+[tool.skylos]
+# Local files that are not in Git. `artifacts` holds data, models and results.
+exclude = [".env", ".env.*", ".skylos", "artifacts"]
+# Pyrefly checks the types here, and there is no pre-commit file.
+ignore = ["SKY-R101", "SKY-R104"]
+
+[tool.skylos.gate]
+max_high = 0
+max_quality = 100000 # complexity and style findings are advice
 
 [tool.uv]
 # The Torch CUDA runtime has no s390x wheels.
