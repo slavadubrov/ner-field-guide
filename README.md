@@ -66,10 +66,10 @@ revision and the license of each model, and says which models are left out.
 
 1. `make data` downloads sentences from [Few-NERD](https://huggingface.co/datasets/DFKI-SLT/few-nerd), which is English Wikipedia
    text with labelled names: 500 validation sentences and 2,000 test sentences.
-2. `make sweep` runs each model on the 500 sentences with nine thresholds and keeps the best one. A GLiNER model gives every name a
-   score, and names below the threshold are dropped.
+2. `make sweep` runs each GLiNER model on the 500 sentences with nine thresholds and keeps the best one. These models give every name a
+   score, and names below the threshold are dropped. BERT and the LLM have no threshold.
 3. `make compare` runs each model on the 2,000 test sentences with the threshold from step 2. It stops if a sentence is in both files.
-4. [`score`](ner_demo/core.py) counts a name only if the start, the end and the label are right. A wrong end or label is one wrong
+4. [`score`](ner_demo/core.py) counts a name only if the start, the end and the label are right. A wrong position or label is one wrong
    result and one missed name. A sentence on which a model fails still counts, with all its names missed.
 
 Each run writes one JSON file with every answer, the model revisions, the thresholds, the package versions and the computer. On an
