@@ -2,8 +2,13 @@
 
 import argparse
 import json
+import os
 import re
+import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
 
 from ner_demo.core import LABELS, digest, validate_span
 
@@ -21,7 +26,7 @@ PRICE = dict(
 )
 
 
-def prompt(labels):
+def prompt(labels: Sequence[str]) -> str:
     # Models miscount character offsets, so they quote the entity and say which
     # appearance it is; `locate` turns that into offsets.
     return (
@@ -36,7 +41,7 @@ def prompt(labels):
     )
 
 
-def locate(text, quote, occurrence):
+def locate(text: str, quote: str, occurrence: int) -> tuple[int, int] | None:
     """[start, end) of the n-th appearance of `quote` as whole words, or None."""
     if not quote:
         return None
@@ -47,7 +52,9 @@ def locate(text, quote, occurrence):
     return matches[occurrence - 1].span()
 
 
-def validate_annotation(text, payload, labels, finish_status):
+def validate_annotation(
+    text: str, payload: Any, labels: Sequence[str], finish_status: str | None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Resolve quoted entities to offsets; reject what does not resolve exactly."""
     rejected, accepted = [], []
     if finish_status != "stop":
@@ -83,7 +90,16 @@ def validate_annotation(text, payload, labels, finish_status):
     return accepted, rejected
 
 
-def annotate(client, document, labels=LABELS, model=MODEL):
+def annotate(
+    client: Any,
+    document: Mapping[str, str],
+    labels: Sequence[str] = LABELS,
+    model: str = MODEL,
+) -> dict[str, Any]:
+    """Ask the model once for the entities of one document and check its quotes.
+
+    `client` is an `openai.OpenAI`. The record keeps everything that a reviewer needs.
+    """
     settings = dict(reasoning_effort="none", max_completion_tokens=2048)
     record = dict(
         document_id=document["document_id"],
@@ -148,8 +164,6 @@ def annotate(client, document, labels=LABELS, model=MODEL):
             usage=response.usage.model_dump() if response.usage else None,
             response_id=response.id,
         )
-        from urllib.parse import urlparse
-
         record["endpoint_host"] = urlparse(
             str(getattr(client, "base_url", ""))
         ).hostname
@@ -174,7 +188,7 @@ def annotate(client, document, labels=LABELS, model=MODEL):
     return record
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--allow-paid", action="store_true")
     parser.add_argument("--model", default=MODEL)
@@ -190,6 +204,8 @@ def main():
     from openai import OpenAI
 
     load_dotenv()
+    if not os.getenv("OPENAI_API_KEY"):
+        sys.exit("OPENAI_API_KEY is not set. Copy .env.example to .env and add it.")
     doc = dict(
         document_id="teacher:proposal",
         text="NVIDIA announced its proposed acquisition of Arm in 2020.",

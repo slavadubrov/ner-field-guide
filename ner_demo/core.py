@@ -4,17 +4,64 @@ import hashlib
 import json
 import random
 from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, Literal, NotRequired, TypedDict
 
 LABELS = ["person", "organization", "location"]
 
 
-def digest(value):
+class Span(TypedDict):
+    """One name in a text: `text[start:end]` of the document is `text`."""
+
+    start: int
+    end: int
+    text: str
+    label: str
+    score: NotRequired[float]  # the model's own confidence
+
+
+class Document(TypedDict):
+    """A text with the names that a recognizer should find."""
+
+    document_id: str
+    text: str
+    entities: list[Span]
+
+
+class Record(TypedDict):
+    """What a recognizer returned for one document."""
+
+    document_id: str
+    status: Literal["ok", "error", "skipped"]
+    entities: list[Any]  # spans as returned; the scorer checks each of them
+    latency_ms: NotRequired[float | None]
+    error: NotRequired[str]
+    provenance: NotRequired[dict[str, Any]]  # the full record of an LLM call
+
+
+class Counts(TypedDict):
+    """Exact matches (tp), wrong spans (fp), missed names (fn), and the scores."""
+
+    tp: int
+    fp: int
+    fn: int
+    support: int
+    precision: float
+    recall: float
+    f1: float
+
+
+type SpanKey = tuple[int, int, str]  # start, end, label
+
+
+def digest(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
 
 
-def validate_span(text, entity, labels):
+def validate_span(text: str, entity: Any, labels: Sequence[str]) -> SpanKey:
     if not isinstance(entity, dict):
         raise ValueError("span must be an object")
     start, end = entity.get("start"), entity.get("end")
@@ -31,7 +78,10 @@ def validate_span(text, entity, labels):
     return start, end, entity["label"]
 
 
-def validate_documents(documents, labels):
+def validate_documents[D: Document](
+    documents: Sequence[D], labels: Sequence[str]
+) -> dict[str, D]:
+    """Check every labelled span and return the documents by ID."""
     if (
         not labels
         or any(not isinstance(label, str) or not label for label in labels)
@@ -54,18 +104,22 @@ def validate_documents(documents, labels):
     return by_id
 
 
-def load_bundle(path):
-    """Read a dataset bundle and check its documents against the manifest hash."""
-    bundle = json.loads(path.read_text())
-    if bundle["manifest"]["documents_sha256"] != digest(bundle["documents"]):
+def load_bundle(path: Path) -> dict[str, Any]:
+    """Read a dataset file and check its documents against the manifest hash.
+
+    A file without `documents_sha256` gets one, so you do not need to compute it.
+    """
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    actual = digest(bundle["documents"])
+    if bundle["manifest"].setdefault("documents_sha256", actual) != actual:
         raise ValueError(f"{path}: documents do not match the manifest hash")
     return bundle
 
 
-def prf(tp, fp, fn):
+def prf(tp: int, fp: int, fn: int) -> Counts:
     p = tp / (tp + fp) if tp + fp else 0.0
     r = tp / (tp + fn) if tp + fn else 0.0
-    return dict(
+    return Counts(
         tp=tp,
         fp=fp,
         fn=fn,
@@ -76,8 +130,10 @@ def prf(tp, fp, fn):
     )
 
 
-def _index_records(gold, records):
-    results = {}
+def _index_records(
+    gold: dict[str, Document], records: Sequence[Record]
+) -> dict[str, Record]:
+    results: dict[str, Record] = {}
     for row in records:
         key = row["document_id"]
         if key not in gold or key in results:
@@ -90,7 +146,9 @@ def _index_records(gold, records):
     return results
 
 
-def score(documents, records, labels):
+def score(
+    documents: Sequence[Document], records: Sequence[Record], labels: Sequence[str]
+) -> dict[str, Any]:
     """Missing/failed/skipped documents remain FN; duplicate spans add FP.
 
     Unknown/duplicate result document IDs are protocol errors, never silently
@@ -156,7 +214,13 @@ def score(documents, records, labels):
     )
 
 
-def f1_interval(documents, records, labels, samples=1000, seed=0):
+def f1_interval(
+    documents: Sequence[Document],
+    records: Sequence[Record],
+    labels: Sequence[str],
+    samples: int = 1000,
+    seed: int = 0,
+) -> tuple[float, float] | None:
     """95% percentile bootstrap interval of micro F1, resampling documents.
 
     The fixed seed draws the same document resamples for every model, so the
@@ -182,7 +246,8 @@ def f1_interval(documents, records, labels, samples=1000, seed=0):
     return f1[int(0.025 * len(f1))], f1[int(0.975 * len(f1)) - 1]
 
 
-def smoke_documents():
+def smoke_documents() -> list[Document]:
+    """Three short documents for the offline check: a repeated name, non-ASCII, no name."""
     return [
         {
             "document_id": "smoke:repeat",
@@ -205,7 +270,7 @@ def smoke_documents():
     ]
 
 
-def example_documents():
+def example_documents() -> list[Document]:
     """English, German, and Russian functional examples; not a benchmark.
 
     Each has a repeated organization, a short repeated person mention, and

@@ -8,11 +8,18 @@ that does not match the source reaches the scorer, which rejects it.
 
 import json
 import re
+import sys
 import tempfile
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
+from ner_demo.core import Span
 from ner_demo.registry import MODELS
+
+# Takes a text and returns spans, or the full record of an LLM call.
+type Recognizer = Callable[[str], list[Span] | dict[str, Any]]
 
 RULES = {
     "person": ["John", "Zoë"],
@@ -31,7 +38,24 @@ SKIP = [
 ]
 
 
-def rules(text, labels):
+def load_advice(error: Exception, download: bool) -> str:
+    """What to do when a model cannot be loaded, in one line."""
+    if isinstance(error, ImportError):
+        return f"{error}. Run: uv sync --all-extras"
+    if isinstance(error, OSError) and not download:
+        return "Its files are not on this computer. Add --download."
+    return f"{type(error).__name__}: {error}"
+
+
+def load_or_exit[T](name: str, download: bool, load: Callable[[], T]) -> T:
+    """Load the only model of a command, or stop the command with one line."""
+    try:
+        return load()
+    except (ImportError, OSError) as error:
+        sys.exit(f"{name} did not load. {load_advice(error, download)}")
+
+
+def rules(text: str, labels: Sequence[str]) -> list[Span]:
     return [
         {"start": m.start(), "end": m.end(), "text": m.group(), "label": label}
         for label in labels
@@ -40,7 +64,7 @@ def rules(text, labels):
     ]
 
 
-def snapshot(name, download=False):
+def snapshot(name: str, download: bool = False) -> Path:
     """Local directory of a pinned checkpoint. Downloads only when allowed."""
     from huggingface_hub import snapshot_download
 
@@ -55,7 +79,9 @@ def snapshot(name, download=False):
     )
 
 
-def load_gliner(name="gliner", download=False, device="cpu"):
+def load_gliner(
+    name: str = "gliner", download: bool = False, device: str = "cpu"
+) -> Any:
     from gliner import GLiNER
 
     entry = MODELS[name]
@@ -107,7 +133,7 @@ def load_gliner(name="gliner", download=False, device="cpu"):
         return GLiNER.from_pretrained(staged, **kwargs).eval()
 
 
-def check_gliner_length(model, text, labels):
+def check_gliner_length(model: Any, text: str, labels: Sequence[str]) -> list[Any]:
     """Reject inputs GLiNER would silently truncate (words or subwords)."""
     processor = model.data_processor
     words = list(processor.words_splitter(text))
@@ -126,7 +152,7 @@ def check_gliner_length(model, text, labels):
             raise ValueError("label exceeds the label encoder's token limit")
     tokenizer = processor.transformer_tokenizer
     ids = tokenizer(tokens, is_split_into_words=True, truncation=False)["input_ids"]
-    # ponytail: the encoder's position table caps the window (512 for DeBERTa-v3);
+    # The encoder's position table caps the window (512 for DeBERTa-v3);
     # windowing needs its own boundary/overlap protocol before longer inputs.
     limit = min(
         tokenizer.model_max_length,
@@ -137,7 +163,13 @@ def check_gliner_length(model, text, labels):
     return words
 
 
-def gliner_predict(model, text, labels, threshold=0.5, embeddings=None):
+def gliner_predict(
+    model: Any,
+    text: str,
+    labels: Sequence[str],
+    threshold: float = 0.5,
+    embeddings: Any = None,
+) -> list[Span]:
     check_gliner_length(model, text, labels)
     if embeddings is None:
         return model.predict_entities(text, labels, threshold=threshold, flat_ner=True)
@@ -146,7 +178,9 @@ def gliner_predict(model, text, labels, threshold=0.5, embeddings=None):
     )
 
 
-def load_gliner2(name="gliner2", download=False, device="cpu"):
+def load_gliner2(
+    name: str = "gliner2", download: bool = False, device: str = "cpu"
+) -> Any:
     from gliner2 import AutoExtractor
 
     # Pass the pinned local snapshot: given a Hub ID, gliner2 2.1.0 loads the
@@ -156,7 +190,9 @@ def load_gliner2(name="gliner2", download=False, device="cpu"):
     )
 
 
-def gliner2_predict(model, text, labels, threshold=0.5):
+def gliner2_predict(
+    model: Any, text: str, labels: Sequence[str], threshold: float = 0.5
+) -> list[Span]:
     # gliner2 never truncates unless asked to, so the whole text is one window.
     words = list(model.processor.word_splitter(text))
     if len(words) > model.config.max_len:
@@ -167,7 +203,7 @@ def gliner2_predict(model, text, labels, threshold=0.5):
         text, labels, threshold=threshold, include_spans=True, include_confidence=True
     )
     return [
-        dict(
+        Span(
             start=e["start"],
             end=e["end"],
             text=e["text"],
@@ -179,7 +215,14 @@ def gliner2_predict(model, text, labels, threshold=0.5):
     ]
 
 
-def make_runner(name, labels, download=False, device="cpu", threshold=0.5):
+def make_runner(
+    name: str,
+    labels: Sequence[str],
+    download: bool = False,
+    device: str = "cpu",
+    threshold: float = 0.5,
+) -> Recognizer:
+    """Load a model of the registry and return the function that reads one text."""
     entry = MODELS[name]
     adapter = entry["adapter"]
     if adapter == "openai":
@@ -202,7 +245,7 @@ def make_runner(name, labels, download=False, device="cpu", threshold=0.5):
         if entry.get("label_cache"):
             embeddings = model.encode_labels(labels)
 
-        def predict(text):
+        def predict(text: str) -> list[Span]:
             return gliner_predict(model, text, labels, threshold, embeddings)
 
         # Reported separately from loading and from per-document latency.
@@ -243,11 +286,11 @@ def make_runner(name, labels, download=False, device="cpu", threshold=0.5):
         if set(labels) - set(mapping.values()):
             raise ValueError("fixed encoder does not cover requested schema")
 
-        def predict(text):
+        def predict(text: str) -> list[Span]:
             if len(tokenizer.encode(text)) > model.config.max_position_embeddings:
                 raise ValueError("document exceeds encoder token limit")
             return [
-                dict(
+                Span(
                     start=int(e["start"]),
                     end=int(e["end"]),
                     text=text[e["start"] : e["end"]],

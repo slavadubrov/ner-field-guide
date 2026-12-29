@@ -11,10 +11,15 @@ import statistics
 import subprocess
 import sys
 import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from ner_demo.core import (
     LABELS,
+    Document,
+    Record,
     digest,
     f1_interval,
     load_bundle,
@@ -22,7 +27,7 @@ from ner_demo.core import (
     smoke_documents,
     validate_documents,
 )
-from ner_demo.models import RULES, make_runner
+from ner_demo.models import RULES, Recognizer, load_advice, make_runner
 from ner_demo.registry import MODELS
 from ner_demo.report import table
 
@@ -41,83 +46,90 @@ PACKAGES = [
 ]
 
 
-def evaluate(documents, labels, factory, repeats=3, warmups=1):
+class Refused(Exception):
+    """The options would break a rule of the comparison."""
+
+
+def predict(recognizer: Recognizer, document: Document) -> Record:
+    """Run the recognizer on one document. An error fails the document, not the run."""
+    record: Record = dict(
+        document_id=document["document_id"],
+        status="error",
+        entities=[],
+        latency_ms=None,
+    )
+    start = time.perf_counter()
+    try:
+        found = recognizer(document["text"])
+        if isinstance(found, dict):
+            # An LLM record that finished but had bad spans is scored like any
+            # adapter output: the rejected spans reach the scorer as false
+            # positives. Refusals, truncated output, and API errors (no span
+            # attached) fail the document.
+            record["provenance"] = found
+            rejected = [r["entity"] for r in found["rejected"] if "entity" in r]
+            finished = found["status"] == "ok" or (
+                found["status"] == "invalid" and len(rejected) == len(found["rejected"])
+            )
+            record["entities"] = found["entities"] + rejected
+            record["status"] = "ok" if finished else "error"
+        else:
+            record["entities"] = found
+            record["status"] = "ok"
+    except Exception as exc:
+        # Provider errors may contain request text or credentials.
+        record["error"] = type(exc).__name__
+    record["latency_ms"] = 1000 * (time.perf_counter() - start)
+    return record
+
+
+def evaluate(
+    documents: Sequence[Document],
+    labels: Sequence[str],
+    factory: Callable[[], Recognizer],
+    repeats: int = 3,
+    warmups: int = 1,
+) -> dict[str, Any]:
+    """Load one recognizer, run it on every document `repeats` times, and score it."""
     if repeats < 1 or warmups < 0:
         raise ValueError("repeats must be positive; warmups nonnegative")
     validate_documents(documents, labels)
     started = time.perf_counter()
     try:
-        runner = factory()
-        init_error = None
+        recognizer, init_error = factory(), None
     except Exception as exc:
-        runner, init_error = None, type(exc).__name__
+        recognizer, init_error = None, type(exc).__name__
     initialization_ms = 1000 * (time.perf_counter() - started)
     # Warmup calls are the cold start: timed, but kept out of p50/p95.
-    warmup_ms, warmup_errors = [], []
-    if runner:
-        for _ in range(warmups):
-            start = time.perf_counter()
-            try:
-                runner(documents[0]["text"])
-            except Exception as exc:
-                warmup_errors.append(type(exc).__name__)
-            warmup_ms.append(1000 * (time.perf_counter() - start))
+    cold = [predict(recognizer, documents[0]) for _ in range(warmups) if recognizer]
     runs = []
     for repeat in range(repeats):
-        records = []
-        for doc in documents:
-            row = dict(
-                document_id=doc["document_id"],
-                status="error",
-                entities=[],
-                latency_ms=None,
-            )
-            if init_error:
-                # The adapter never ran on this document: missing, not failed.
-                row.update(status="skipped", error="initialization:" + init_error)
-            else:
-                start = time.perf_counter()
-                try:
-                    prediction = runner(doc["text"])
-                    if isinstance(prediction, dict):
-                        # An LLM record that finished but had bad spans is scored
-                        # like any adapter output: the rejected spans reach the
-                        # scorer as false positives. Refusals, truncated output,
-                        # and API errors (no span attached) fail the document.
-                        row["provenance"] = prediction
-                        spans = [
-                            r["entity"] for r in prediction["rejected"] if "entity" in r
-                        ]
-                        finished = prediction["status"] == "ok" or (
-                            prediction["status"] == "invalid"
-                            and len(spans) == len(prediction["rejected"])
-                        )
-                        row["entities"] = prediction["entities"] + spans
-                        row["status"] = "ok" if finished else "error"
-                    else:
-                        row["entities"] = prediction
-                        row["status"] = "ok"
-                except Exception as exc:
-                    # Provider errors may contain request text or credentials.
-                    row["error"] = type(exc).__name__
-                row["latency_ms"] = 1000 * (time.perf_counter() - start)
-            records.append(row)
-        runs.append(
-            dict(
-                repeat=repeat,
-                records=records,
-                metrics=score(documents, records, labels),
-            )
-        )
+        if recognizer:
+            records = [predict(recognizer, doc) for doc in documents]
+        else:
+            # The adapter never ran on these documents: missing, not failed.
+            records = [
+                Record(
+                    document_id=doc["document_id"],
+                    status="skipped",
+                    entities=[],
+                    latency_ms=None,
+                    error=f"initialization:{init_error}",
+                )
+                for doc in documents
+            ]
+        metrics = score(documents, records, labels)
+        runs.append(dict(repeat=repeat, records=records, metrics=metrics))
     timings = sorted(
         r["latency_ms"] for run in runs for r in run["records"] if r["status"] == "ok"
     )
+    p95 = max(0, math.ceil(0.95 * len(timings)) - 1)
     return dict(
         initialization_ms=initialization_ms,
         initialization_error=init_error,
-        label_cache_ms=getattr(runner, "label_cache_ms", None),
-        warmup_ms=warmup_ms,
-        warmup_errors=warmup_errors,
+        label_cache_ms=getattr(recognizer, "label_cache_ms", None),
+        warmup_ms=[record.get("latency_ms") for record in cold],
+        warmup_errors=[record["error"] for record in cold if "error" in record],
         runs=runs,
         # Summaries use the first run; flag repeats that disagree with it.
         metrics_vary_across_repeats=len(
@@ -126,15 +138,13 @@ def evaluate(documents, labels, factory, repeats=3, warmups=1):
         > 1,
         latency_ms=dict(
             p50=statistics.median(timings) if timings else None,
-            p95=timings[max(0, math.ceil(0.95 * len(timings)) - 1)]
-            if timings
-            else None,
+            p95=timings[p95] if timings else None,
             successful_calls=len(timings),
         ),
     )
 
 
-def cpu_model():
+def cpu_model() -> str | None:
     try:
         if sys.platform == "darwin":
             return subprocess.run(
@@ -150,14 +160,14 @@ def cpu_model():
         return None
 
 
-def git_state():
+def git_state() -> dict[str, Any]:
     """Commit of this source tree; None when it is not a git checkout.
 
     An installed copy often sits inside another repository (a project's
     .venv), and that repository's commit says nothing about this code.
     """
 
-    def git(*command):
+    def git(*command: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["git", *command],
             capture_output=True,
@@ -176,8 +186,8 @@ def git_state():
     return dict(git_commit=commit, git_dirty=bool(status.strip()))
 
 
-def environment():
-    env = dict(
+def environment() -> dict[str, Any]:
+    env: dict[str, Any] = dict(
         platform=platform.platform(),
         machine=platform.machine(),
         cpu=cpu_model(),
@@ -199,7 +209,7 @@ def environment():
     return env | git_state()
 
 
-def model_config(name, threshold):
+def model_config(name: str, threshold: float) -> dict[str, Any]:
     entry = MODELS[name]
     config = {
         key: entry[key]
@@ -214,7 +224,7 @@ def model_config(name, threshold):
     return config
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path)
     parser.add_argument("--allow-paid", action="store_true")
@@ -253,124 +263,197 @@ def main():
     parser.add_argument(
         "--output", type=Path, default=Path("artifacts/evaluation.json")
     )
-    args = parser.parse_args()
+    return parser
+
+
+def check_options(args: argparse.Namespace) -> None:
     if args.models != list(dict.fromkeys(args.models)):
-        parser.error("models must be unique")
+        raise Refused("models must be unique")
     if not all(0 <= t <= 1 for t in [args.threshold, *(args.sweep or [])]):
-        parser.error("thresholds must be in [0,1]")
+        raise Refused("thresholds must be in [0,1]")
     if args.sweep and args.thresholds_from:
-        parser.error("use --sweep on development data or --thresholds-from, not both")
-    if args.dataset:
-        bundle = load_bundle(args.dataset)
-        documents, labels = bundle["documents"], bundle["manifest"]["labels"]
+        raise Refused("use --sweep on development data or --thresholds-from, not both")
+
+
+@dataclass(frozen=True)
+class Data:
+    """The documents of a run, the labels to find, and where the documents are from."""
+
+    manifest: dict[str, Any]
+    documents: list[Document]
+    labels: list[str]
+
+
+def load_data(path: Path | None) -> Data:
+    """Read a dataset file. Without a path, use the small offline check."""
+    if path is None:
+        kind = "synthetic regression smoke; not a model ranking"
+        return Data(dict(kind=kind), smoke_documents(), LABELS)
+    bundle = load_bundle(path)
+    return Data(bundle["manifest"], bundle["documents"], bundle["manifest"]["labels"])
+
+
+def check_data(args: argparse.Namespace, data: Data) -> None:
+    """Refuse a threshold choice on test data, and a paid run that is not limited."""
+    if args.sweep and data.manifest.get("split") == "test":
+        raise Refused("choose thresholds on development data, not the test split")
+    if "llm" not in args.models:
+        return
+    limited = args.repeats == 1 and args.warmups == 0 and len(data.documents) <= 32
+    if not args.allow_paid or not limited:
+        raise Refused(
+            "LLM requires --allow-paid --repeats 1 --warmups 0 and at most 32 documents"
+        )
+    if any(len(doc["text"]) > 4000 for doc in data.documents):
+        raise Refused("LLM demo caps each document at 4000 characters")
+
+
+def text_hashes(documents: Sequence[Document]) -> list[str]:
+    return sorted({digest(doc["text"]) for doc in documents})
+
+
+def load_thresholds(
+    path: Path, models: Sequence[str], documents: Sequence[Document]
+) -> dict[str, Any]:
+    """Read the thresholds of a --sweep run. It must have used other documents."""
+    source = json.loads(path.read_text(encoding="utf-8"))
+    if set(source["manifest"]["text_sha256"]) & set(text_hashes(documents)):
+        raise Refused("threshold-selection documents overlap these documents")
+    selected = source["selected_thresholds"]
+    missing = [
+        name
+        for name in models
+        if MODELS[name]["adapter"] in THRESHOLDED and name not in selected
+    ]
+    if missing:
+        raise Refused(f"no development threshold for: {', '.join(missing)}")
+    return dict(
+        file=str(path),
+        file_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+        dataset=source["manifest"]["dataset"],
+        thresholds=selected,
+    )
+
+
+def run_model(
+    name: str,
+    thresholds: Sequence[float],
+    data: Data,
+    args: argparse.Namespace,
+    problems: dict[str, str],
+) -> tuple[float, bool, dict[str, Any]]:
+    """Run one model at each threshold.
+
+    Returns the threshold with the best micro F1, whether a run with it scored every
+    document, and the result. `problems` gets one line if the model did not load.
+    """
+
+    def load(threshold: float) -> Recognizer:
+        try:
+            return make_runner(name, data.labels, args.download, args.device, threshold)
+        except Exception as error:
+            problems[name] = load_advice(error, args.download)
+            raise
+
+    runs = {
+        t: evaluate(
+            data.documents,
+            data.labels,
+            lambda t=t: load(t),
+            args.repeats,
+            args.warmups,
+        )
+        for t in thresholds
+    }
+    metrics = {t: run["runs"][0]["metrics"] for t, run in runs.items()}
+    # Only a run that scored every document can choose a threshold; a model
+    # that failed to load or rejected documents exports none.
+    complete = [t for t in runs if metrics[t]["headline"]]
+    best = max(complete or runs, key=lambda t: metrics[t]["micro"]["f1"])
+    result = runs[best]
+    records = result["runs"][0]["records"]
+    result["micro_f1_ci95"] = f1_interval(data.documents, records, data.labels)
+    if len(runs) > 1:
+        result["sweep"] = {str(t): metrics[t]["micro"] for t in runs}
+    return best, bool(complete), result
+
+
+def build_manifest(
+    args: argparse.Namespace,
+    data: Data,
+    selection: dict[str, Any] | None,
+    models: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Everything that somebody needs to repeat the run."""
+    if args.sweep:
+        thresholds = "development sweep: " + ", ".join(map(str, args.sweep))
     else:
-        documents, labels = smoke_documents(), LABELS
-        bundle = {
-            "manifest": {"kind": "synthetic regression smoke; not a model ranking"}
-        }
-    texts = sorted({digest(d["text"]) for d in documents})
-    if args.sweep and bundle["manifest"].get("split") == "test":
-        parser.error("choose thresholds on development data, not the test split")
-    selected, selection = {}, None
-    if args.thresholds_from:
-        source = json.loads(args.thresholds_from.read_text())
-        if set(source["manifest"]["text_sha256"]) & set(texts):
-            parser.error("threshold-selection documents overlap these documents")
-        selected = source["selected_thresholds"]
-        selection = dict(
-            file=str(args.thresholds_from),
-            file_sha256=hashlib.sha256(args.thresholds_from.read_bytes()).hexdigest(),
-            dataset=source["manifest"]["dataset"],
-            thresholds=selected,
-        )
-        missing = [
-            name
-            for name in args.models
-            if MODELS[name]["adapter"] in THRESHOLDED and name not in selected
-        ]
-        if missing:
-            parser.error(f"no development threshold for: {', '.join(missing)}")
-    if "llm" in args.models:
-        if (
-            not args.allow_paid
-            or args.repeats != 1
-            or args.warmups != 0
-            or len(documents) > 32
-        ):
-            parser.error(
-                "LLM requires --allow-paid --repeats 1 --warmups 0 and at most 32 documents"
-            )
-        if any(len(d["text"]) > 4000 for d in documents):
-            parser.error("LLM demo caps each document at 4000 characters")
-    results, models, chosen = {}, {}, {}
-    for name in args.models:
-        thresholded = MODELS[name]["adapter"] in THRESHOLDED
-        candidates = (
-            args.sweep
-            if args.sweep and thresholded
-            else [selected.get(name, args.threshold)]
-        )
-        runs = {
-            t: evaluate(
-                documents,
-                labels,
-                lambda name=name, t=t: make_runner(
-                    name, labels, args.download, args.device, t
-                ),
-                args.repeats,
-                args.warmups,
-            )
-            for t in candidates
-        }
-        # Only a run that scored every document can choose a threshold; a model
-        # that failed to load or rejected documents exports none.
-        complete = [
-            t for t, run in runs.items() if run["runs"][0]["metrics"]["headline"]
-        ]
-        best = max(
-            complete or runs, key=lambda t: runs[t]["runs"][0]["metrics"]["micro"]["f1"]
-        )
-        if args.sweep and thresholded and complete:
-            chosen[name] = best
-        results[name] = runs[best]
-        results[name]["micro_f1_ci95"] = f1_interval(
-            documents, runs[best]["runs"][0]["records"], labels
-        )
-        if len(runs) > 1:
-            results[name]["sweep"] = {
-                str(t): run["runs"][0]["metrics"]["micro"] for t, run in runs.items()
-            }
-        models[name] = model_config(name, best)
-    manifest = (
+        thresholds = selection or f"fixed {args.threshold}"
+    return (
         dict(
-            dataset=bundle["manifest"],
-            document_ids=[d["document_id"] for d in documents],
-            document_hashes={d["document_id"]: digest(d) for d in documents},
-            text_sha256=texts,
-            character_lengths=[len(d["text"]) for d in documents],
-            labels=labels,
-            label_count=len(labels),
+            dataset=data.manifest,
+            document_ids=[d["document_id"] for d in data.documents],
+            document_hashes={d["document_id"]: digest(d) for d in data.documents},
+            text_sha256=text_hashes(data.documents),
+            character_lengths=[len(d["text"]) for d in data.documents],
+            labels=data.labels,
+            label_count=len(data.labels),
             batch_size=1,
             device=args.device,
             repeats=args.repeats,
             warmups=args.warmups,
             truncation="reject, retain failed documents in denominator",
-            threshold_selection=(
-                "development sweep: " + ", ".join(map(str, args.sweep))
-                if args.sweep
-                else selection or f"fixed {args.threshold}"
-            ),
+            threshold_selection=thresholds,
             models=models,
         )
         | environment()
     )
-    output = dict(manifest=manifest, results=results)
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    selection = None
+    try:
+        check_options(args)
+        data = load_data(args.dataset)
+        check_data(args, data)
+        if args.thresholds_from:
+            selection = load_thresholds(
+                args.thresholds_from, args.models, data.documents
+            )
+    except Refused as reason:
+        parser.error(str(reason))
+    except FileNotFoundError as missing:
+        sys.exit(
+            f"{missing.filename} does not exist. `make data` downloads sentences, "
+            "and `make sweep` chooses the thresholds."
+        )
+
+    results, models, chosen, problems = {}, {}, {}, {}
+    for name in args.models:
+        sweep = args.sweep and MODELS[name]["adapter"] in THRESHOLDED
+        selected = selection["thresholds"] if selection else {}
+        thresholds = args.sweep if sweep else [selected.get(name, args.threshold)]
+        best, complete, results[name] = run_model(
+            name, thresholds, data, args, problems
+        )
+        if sweep and complete:
+            chosen[name] = best
+        models[name] = model_config(name, best)
+
+    manifest = build_manifest(args, data, selection, models)
+    output: dict[str, Any] = dict(manifest=manifest, results=results)
     if args.sweep:
         output["selected_thresholds"] = chosen
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, indent=2, ensure_ascii=False) + "\n")
     print(table(output))
     print(args.output)
+    if problems:
+        sys.exit(
+            "\n".join(f"{name} did not load. {problems[name]}" for name in problems)
+        )
 
 
 if __name__ == "__main__":

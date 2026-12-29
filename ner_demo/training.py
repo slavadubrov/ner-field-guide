@@ -2,16 +2,36 @@
 
 import argparse
 import json
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, Literal
 
-from ner_demo.core import LABELS, digest, validate_documents
-from ner_demo.models import check_gliner_length, load_gliner
+from ner_demo.core import LABELS, Document, digest, validate_documents
+from ner_demo.models import check_gliner_length, load_gliner, load_or_exit
 
 
-def convert_reviewed(records, model, labels=LABELS):
+class ReviewedRecord(Document):
+    """A record of `teacher.annotate` after a person has checked every span."""
+
+    source_sha256: str
+    status: str
+    rejected: list[dict[str, Any]]
+    reviewed: bool
+    reviewer: str  # added by the person
+    split: Literal["train", "development", "test"]  # added by the person
+
+
+# One list of {"document_id", "tokenized_text", "ner"} rows per split.
+type TrainingSplits = dict[str, list[dict[str, Any]]]
+
+
+def convert_reviewed(
+    records: Sequence[ReviewedRecord], model: Any, labels: Sequence[str] = LABELS
+) -> TrainingSplits:
+    """Turn character spans into the word positions that GLiNER trains on."""
     validate_documents(records, labels)
-    splits = {name: [] for name in ("train", "development", "test")}
-    text_splits = {}
+    splits: TrainingSplits = {"train": [], "development": [], "test": []}
+    text_splits: dict[str, str] = {}
     for doc in records:
         if (
             doc.get("reviewed") is not True
@@ -56,7 +76,10 @@ def convert_reviewed(records, model, labels=LABELS):
     return splits
 
 
-def check_collator(splits, model, labels=LABELS):
+def check_collator(
+    splits: TrainingSplits, model: Any, labels: Sequence[str] = LABELS
+) -> int:
+    """Check that GLiNER's own data loader keeps every word and span. Return the count."""
     from gliner.data_processing.collator import SpanDataCollator
 
     collator = SpanDataCollator(
@@ -86,17 +109,22 @@ def check_collator(splits, model, labels=LABELS):
     return checked
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("annotations", type=Path)
     parser.add_argument("--output", type=Path, default=Path("artifacts/training"))
+    parser.add_argument(
+        "--download", action="store_true", help="allow the download of the model"
+    )
     args = parser.parse_args()
     records = [
         json.loads(line)
         for line in args.annotations.read_text().splitlines()
         if line.strip()
     ]
-    model = load_gliner()
+    model = load_or_exit(
+        "gliner", args.download, lambda: load_gliner(download=args.download)
+    )
     splits = convert_reviewed(records, model)
     if not all(splits.values()):
         raise ValueError("provide non-empty train, development and test splits")

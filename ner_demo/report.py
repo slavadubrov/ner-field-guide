@@ -3,13 +3,15 @@
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 
-def number(value, digits=3):
+def number(value: float | None, digits: int = 3) -> str:
     return "-" if value is None else f"{value:.{digits}f}"
 
 
-def table(output):
+def table(output: dict[str, Any]) -> str:
+    """The scores of every model, the scores per label, and a sweep if there was one."""
     manifest, results = output["manifest"], output["results"]
     dataset = manifest["dataset"]
     source = (
@@ -118,7 +120,7 @@ def table(output):
     return "\n".join(lines)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evaluation", type=Path)
     print(table(json.loads(parser.parse_args().evaluation.read_text())))

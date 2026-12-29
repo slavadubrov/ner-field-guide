@@ -9,9 +9,11 @@
 against the official sources listed in `sources`.
 """
 
+from typing import Any
+
 VERIFIED = "2026-10-22"
 
-BI_ENCODER = dict(
+BI_ENCODER: dict[str, Any] = dict(
     family="GLiNER bi-encoder v2.0 (Knowledgator)",
     role="current",
     checkpoint="knowledgator/gliner-bi-small-v2.0",
@@ -36,7 +38,7 @@ BI_ENCODER = dict(
     limitations="Encodes the labels on every call.",
 )
 
-MODELS = {
+MODELS: dict[str, dict[str, Any]] = {
     "rules": dict(
         family="Literal dictionary",
         role="smoke test",
@@ -63,6 +65,7 @@ MODELS = {
             "microsoft/deberta-v3-base",
             "8ccc9b6f36199bec6961081d44eb72fb3f7353f3",
         ),
+        skip=["pytorch_model.bin"],  # duplicate of model.safetensors
         adapter="gliner",
         labels="open",
         languages="en",
@@ -200,36 +203,26 @@ MODELS = {
 }
 
 
-def command(name):
-    entry = MODELS[name]
-    uv = f"uv run --extra {entry['extra']}" if entry["extra"] else "uv run"
-    if entry["adapter"] == "rules":
-        return f"{uv} python -m ner_demo.evaluate"
-    if entry["adapter"] == "openai":
-        return (
-            f"{uv} python -m ner_demo.evaluate --models llm --allow-paid "
-            "--repeats 1 --warmups 0"
-        )
-    if entry["adapter"] == "gliner-stream":
-        return f"{uv} python -m ner_demo.streaming --download"
-    return f"{uv} python -m ner_demo.quickstart --model {name} --examples --download"
+def weights(entry: dict[str, Any]) -> str:
+    """Name of the checkpoint, with a link to the files of the pinned revision."""
+    name, revision = entry["checkpoint"], entry["revision"]
+    if not revision:
+        return f"`{name}`" if name else "-"
+    url = f"https://huggingface.co/{name}/tree/{revision}"
+    return f"`{name}` at [{revision[:7]}]({url})"
 
 
-def table():
-    """Markdown model-support table; README.md embeds this output verbatim."""
+def table() -> str:
+    """Markdown table of all models; docs/models.md contains this output."""
     lines = [
-        "| Run name | Family (role) | Checkpoint @ revision | Languages; task "
-        "| Extra | Command | Status | Limitations |",
-        "|" + " --- |" * 8,
+        "| Run name | Checkpoint | Languages; task | Extra | Status | Limitations |",
+        "|" + " --- |" * 6,
     ]
     for name, entry in MODELS.items():
-        checkpoint = f"`{entry['checkpoint']}`" if entry["checkpoint"] else "-"
-        if entry["revision"]:
-            checkpoint += f" @ `{entry['revision']}`"
         lines.append(
-            f"| `{name}` | {entry['family']} ({entry['role']}) | {checkpoint} "
+            f"| `{name}` | {weights(entry)} "
             f"| {entry['languages']}; {entry['task']} | {entry['extra'] or '-'} "
-            f"| `{command(name)}` | {entry['status']} | {entry['limitations']} |"
+            f"| {entry['status']} | {entry['limitations']} |"
         )
     return "\n".join(lines)
 

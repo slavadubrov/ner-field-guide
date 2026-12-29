@@ -16,11 +16,13 @@ from types import SimpleNamespace
 from unittest import mock
 
 from ner_demo import evaluate as evaluation
+from ner_demo import quickstart
 from ner_demo.core import (
     LABELS,
     digest,
     example_documents,
     f1_interval,
+    load_bundle,
     score,
     smoke_documents,
     validate_documents,
@@ -449,10 +451,12 @@ class EvaluationProtocol(unittest.TestCase):
             dev = self.bundle(tmp, "dev.json", smoke_documents()[:1], "validation")
             test = self.bundle(tmp, "test.json", smoke_documents()[1:], "test")
             sweep, out = Path(tmp, "sweep.json"), Path(tmp, "out.json")
-            self.run_cli(
-                f"--dataset {dev} --models fake rules broken "
-                f"--sweep 0.3 0.5 0.7 --output {sweep}"
-            )
+            # The results of the other models are saved before the command fails.
+            with self.assertRaisesRegex(SystemExit, "^broken did not load"):
+                self.run_cli(
+                    f"--dataset {dev} --models fake rules broken "
+                    f"--sweep 0.3 0.5 0.7 --output {sweep}"
+                )
             selected = json.loads(sweep.read_text())
             # "broken" never loaded, so it exports no threshold.
             self.assertEqual(selected["selected_thresholds"], {"fake": 0.5})
@@ -472,8 +476,52 @@ class EvaluationProtocol(unittest.TestCase):
                 f"--dataset {test} --models broken --thresholds-from {sweep}",
             ]
             for argv in refusals:
-                with self.assertRaises(SystemExit):
+                with self.assertRaises(SystemExit) as stop:
                     self.run_cli(f"{argv} --output {out}")
+                self.assertEqual(stop.exception.code, 2, argv)  # refused, not run
+
+    def test_a_model_that_does_not_load_names_the_next_step(self):
+        """Before, the command printed F1 0.000 and ended with exit code 0."""
+        causes = [
+            (ModuleNotFoundError("No module named 'gliner'"), "uv sync --all-extras"),
+            (FileNotFoundError("no cached snapshot"), "Add --download"),
+        ]
+        for error, advice in causes:
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                mock.patch.object(evaluation, "make_runner", side_effect=error),
+                mock.patch.object(quickstart, "make_runner", side_effect=error),
+                contextlib.redirect_stdout(io.StringIO()),
+                self.subTest(advice),
+            ):
+                out = Path(tmp, "out.json")
+                argv = ["evaluate", "--models", "gliner", "--output", str(out)]
+                with (
+                    mock.patch.object(sys, "argv", argv),
+                    self.assertRaisesRegex(SystemExit, advice),
+                ):
+                    evaluation.main()
+                result = json.loads(out.read_text())["results"]["gliner"]
+                self.assertEqual(result["initialization_error"], type(error).__name__)
+                with (
+                    mock.patch.object(sys, "argv", ["quickstart"]),
+                    self.assertRaisesRegex(SystemExit, advice),
+                ):
+                    quickstart.main()
+
+    def test_a_data_file_needs_no_hash_but_a_wrong_hash_stops(self):
+        documents = smoke_documents()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.bundle(tmp, "own.json", documents, "validation")
+            data = json.loads(path.read_text())
+            del data["manifest"]["documents_sha256"]
+            path.write_text(json.dumps(data))
+            manifest = load_bundle(path)["manifest"]
+            self.assertEqual(manifest["documents_sha256"], digest(documents))
+            data["manifest"]["documents_sha256"] = "0" * 64
+            path.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "do not match the manifest hash"):
+                load_bundle(path)
 
     def test_provenance_without_git(self):
         with mock.patch.object(evaluation.subprocess, "run", side_effect=OSError):
@@ -513,7 +561,7 @@ class Adapters(unittest.TestCase):
                 model, "one two three four five six seven eight nine", ["person"]
             )
 
-    def test_registry_table_is_in_readme(self):
+    def test_registry_table_is_in_the_docs(self):
         from ner_demo.registry import MODELS, table
 
         for name, entry in MODELS.items():
@@ -524,9 +572,10 @@ class Adapters(unittest.TestCase):
             self.assertIn(
                 entry["status"], {"validated", "contract", "implemented", "blocked"}
             )
-        readme = (Path(__file__).parents[1] / "README.md").read_text()
+        page = (Path(__file__).parents[1] / "docs/models.md").read_text()
         self.assertTrue(
-            table() in readme, "stale README table: python -m ner_demo.registry"
+            table() in page,
+            "stale table in docs/models.md: python -m ner_demo.registry",
         )
 
 
