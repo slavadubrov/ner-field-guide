@@ -5,9 +5,18 @@ import hashlib
 import io
 import json
 import urllib.request
+from collections.abc import Container, Iterable
 from pathlib import Path
+from typing import Any
 
-from ner_demo.core import LABELS, digest, load_bundle, validate_documents
+from ner_demo.core import (
+    LABELS,
+    Document,
+    Span,
+    digest,
+    load_bundle,
+    validate_documents,
+)
 
 REPO = "DFKI-SLT/few-nerd"
 REVISION = "205f3e9c9f3577ea2561d43f2f62dc249ab92d5b"
@@ -16,7 +25,8 @@ REVISION = "205f3e9c9f3577ea2561d43f2f62dc249ab92d5b"
 MAPPING = {4: "location", 5: "organization", 7: "person"}
 
 
-def convert_row(row, split, index):
+def convert_row(row: dict[str, Any], split: str, index: int) -> Document:
+    """Join the tokens with spaces and turn runs of equal tags into spans."""
     tokens, tags, fine = row["tokens"], row["ner_tags"], row["fine_ner_tags"]
     if len(tokens) != len(tags) or len(tokens) != len(fine) or not tokens:
         raise ValueError("invalid token/tag cardinality")
@@ -36,17 +46,22 @@ def convert_row(row, split, index):
                 raise ValueError("inconsistent coarse/fine tags")
             start, end = starts[i], starts[j - 1] + len(tokens[j - 1])
             entities.append(
-                dict(start=start, end=end, text=text[start:end], label=MAPPING[tags[i]])
+                Span(start=start, end=end, text=text[start:end], label=MAPPING[tags[i]])
             )
         i = j
-    return dict(
+    return Document(
         document_id=f"few-nerd:supervised:{split}:{row.get('id', index)}",
         text=text,
         entities=entities,
     )
 
 
-def select(rows, split, limit, exclude=frozenset()):
+def select(
+    rows: Iterable[dict[str, Any]],
+    split: str,
+    limit: int,
+    exclude: Container[str] = frozenset(),
+) -> tuple[list[Document], int]:
     """First `limit` converted rows whose text is not in `exclude`."""
     docs, skipped = [], 0
     for index, row in enumerate(rows):
@@ -60,7 +75,7 @@ def select(rows, split, limit, exclude=frozenset()):
     return docs, skipped
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--split", choices=["train", "validation", "test"], default="test"

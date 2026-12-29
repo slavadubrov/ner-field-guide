@@ -5,24 +5,24 @@ easier to reproduce are more useful than new features.
 
 ## Development setup
 
-Python 3.11-3.14 and [uv](https://docs.astral.sh/uv/).
+Python 3.12-3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```sh
-uv sync --locked --extra teacher --extra onnx   # offline tests; no model weights
-uv sync --locked --all-extras                   # everything, including torch
+make setup          # enough for the checks; no model packages
+make setup-models   # everything, including torch
 ```
 
 ## Required checks
 
-CI runs these on Python 3.11 and 3.14; run them before opening a pull request:
+Run these before you open a pull request:
 
 ```sh
-uv run ruff check .
-uv run ruff format --check .
-uv run python -m unittest discover -s tests -v
-uv run python -m scripts.run_all
+make check   # Ruff, Pyrefly, Skylos and the unit tests
+make demo    # the offline example
 uv build
 ```
+
+CI runs Ruff, Pyrefly, the tests, the example and the build on Python 3.12 and 3.14.
 
 The unit tests are offline contract tests: fakes, synthetic documents, and a mock
 HTTP transport for the OpenAI SDK. They never download weights or make paid calls.
@@ -53,8 +53,9 @@ request that you did and on which hardware.
 4. Set `status` to what you actually ran: `validated` only after loading the
    pinned weights offline and running the real-model tests and an evaluation;
    `contract` if only offline tests cover it.
-5. Regenerate the README table with `uv run python -m ner_demo.registry` and paste
-   the output over the old table. A unit test fails while they differ.
+5. Print the table of all models with `uv run python -m ner_demo.registry` and
+   paste it over the old one in `docs/models.md`. A unit test fails while they
+   differ. Add a row to the shorter table in the README.
 6. Do not copy scores from model cards into the README. Report only what an
    evaluation command produced, with its output file.
 
@@ -68,10 +69,12 @@ request that you did and on which hardware.
                 "entities": [{"start": 0, "end": 4, "text": "John", "label": "person"}]}]}
 ```
 
-`documents_sha256` is `ner_demo.core.digest(documents)`. Record the source,
-revision, license, and selection rule in the manifest, keep development and test
-documents in separate files, and set `split` so the runner can refuse threshold
-selection on test data. Do not commit datasets, weights, or predictions;
+`split` and `documents_sha256` are optional. With `split: test` the runner refuses
+to choose thresholds on the file. `documents_sha256` is
+`ner_demo.core.digest(documents)`; the runner stops when the documents do not match
+it, and computes it when it is missing. Record the source, revision, license, and
+selection rule in the manifest, and keep development and test documents in separate
+files. Do not commit datasets, weights, or predictions;
 `artifacts/` is ignored.
 
 ## Reporting a reproducible bug

@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Makefile` targets for the example, one model, the data, the threshold sweep, and
+  the comparison. `make help` lists them.
+- `TypedDict` classes for spans, documents, and records in `ner_demo/core.py`, and
+  type annotations for all public functions.
+- `--download` for `ner_demo.training` and `ner_demo.onnx_check`.
+
+### Changed
+
+- Python 3.12 is the oldest supported version.
+- The table of all models moved from the README to `docs/models.md`, and the
+  comparison commands moved to `docs/evaluation.md`.
+- `ner_demo.evaluate` ends with exit code 1 when a model cannot be loaded, and says
+  whether packages or `--download` are missing. Before, it printed F1 0.000 and
+  ended with 0. The output file is the same.
+- The other commands print the same advice instead of a traceback.
+- A dataset file no longer needs `documents_sha256`; a wrong hash is still refused.
+- `gliner` downloads 0.8 GB instead of 1.6 GB: the checkpoint has the same weights in
+  two formats, and only `model.safetensors` is used.
+
+### Removed
+
+- The `scripts` package. Its files only called the modules in `ner_demo`; use
+  `python -m ner_demo.evaluate` instead of `python -m scripts.run_all`.
+
 ## 0.3.0 - 2026-10-22
 
 First tagged release. Earlier work is in the git history. `pyproject.toml` on

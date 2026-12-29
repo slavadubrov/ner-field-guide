@@ -1,7 +1,7 @@
 # Results recorded in this repository
 
-Every number on this page was produced on **2026-10-22** by the commands in the
-README, on one machine: Apple M4 (10 logical CPUs; torch used 4 threads), macOS
+Every number on this page was produced on **2026-10-22** by the
+[commands in evaluation.md](evaluation.md#commands), on one machine: Apple M4 (10 logical CPUs; torch used 4 threads), macOS
 27.2, CPU only, batch size 1, Python 3.13.3, `gliner` 0.2.29, `gliner2` 2.1.0,
 transformers 5.1.0, torch 2.11.0, ONNX Runtime 1.24.4. Models loaded offline
 (`HF_HUB_OFFLINE=1`) from the pinned revisions. The local-model tables were
@@ -10,6 +10,14 @@ outputs record `git_dirty: false`); an earlier run from the uncommitted working
 tree gave identical counts, thresholds, and intervals. The paid LLM runs were
 made afterwards from clean checkouts of commits `5b3c7da` and `c4cdeb1` with
 `openai` 3.36.1.
+
+A part was checked again on 2026-12-29 on an Apple M5 Max with the newer versions
+in `pyproject.toml` (`gliner` 0.2.31, transformers 5.27.1, torch 2.16.0, `onnx`
+1.24.0). On the 32 test sentences, `rules`, `encoder`, `gliner` and `gliner25` gave
+the same counts and intervals as below. The last three also gave the same counts on
+the English, German and Russian examples. The ONNX check gave the same counts for
+all three paths, and package sizes that differ by less than 0.1%. The other models
+and the 2,000 sentences were not run with these versions.
 
 The task is Few-NERD's three coarse types (person, organization, location) on
 English Wikipedia sentences. These results check the adapters under one set of
@@ -196,8 +204,8 @@ comparable with this machine's.
 
 ## Paid LLM baseline (`gpt-6-luna`)
 
-Run on 2026-10-22 against `api.openai.com` with the README command, on the same
-32 test sentences as the small configuration (the CLI caps the paid baseline at
+Run on 2026-10-22 against `api.openai.com` with the
+[command in evaluation.md](evaluation.md#commands), on the same 32 test sentences as the small configuration (the CLI caps the paid baseline at
 32 documents). Every request finished normally, and the API reported the model as
 `gpt-6-luna`. The baseline was run twice: first asking the model for character
 offsets, then asking it to quote each entity and say which appearance of the

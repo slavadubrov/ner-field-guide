@@ -2,9 +2,7 @@
 
 Checkpoints, revisions, licenses, and package versions were verified on
 **2026-10-22** against the Hugging Face Hub API (`/api/models/<id>/revision/<sha>`),
-model cards, PyPI, and the upstream GitHub release notes linked below. The pinned
-data lives in [`ner_demo/registry.py`](../ner_demo/registry.py); the README table is
-generated from it with `python -m ner_demo.registry`.
+model cards, PyPI, and the upstream GitHub release notes linked below.
 
 "Latest" below means the newest verified release within a model family, not the
 newest upload on the Hub. A checkpoint counts as supported only with the status
@@ -17,14 +15,49 @@ the registry gives it:
 | implemented | Adapter code without tests. |
 | blocked | Not integrated; the reason is written down. |
 
+## All run names
+
+`Run name` is the value for `--model` (`ner_demo.quickstart`) and for `--models`
+(`ner_demo.evaluate`). `Extra` is the optional package group that the model needs;
+`uv sync --all-extras` installs all groups. The first command works for each local
+model, with its run name and its extra. The paid model and the streaming model have
+their own commands:
+
+```sh
+uv run --extra models python -m ner_demo.quickstart --model gliner25 --examples --download
+uv run --extra teacher python -m ner_demo.evaluate --models llm --allow-paid \
+  --repeats 1 --warmups 0
+uv run --extra models python -m ner_demo.streaming --download
+```
+
+The table is the output of `python -m ner_demo.registry`, which reads
+[`ner_demo/registry.py`](../ner_demo/registry.py). A test fails when they differ.
+The licenses are in the sections below. The MIT license of this repository covers
+only its own code.
+
+| Run name | Checkpoint | Languages; task | Extra | Status | Limitations |
+| --- | --- | --- | --- | --- | --- |
+| `rules` | - | any; NER | - | validated | Matches four known strings; no general recall. |
+| `gliner` | `urchade/gliner_medium-v2.1` at [40ec419](https://huggingface.co/urchade/gliner_medium-v2.1/tree/40ec419335d09393f298636f471328b722c6da9e) | en; NER | models | validated | Article reproducibility baseline; only model with a validated ONNX FP32/INT8 path. |
+| `gliner25` | `gliner-community/gliner_small-v2.5` at [f227d3c](https://huggingface.co/gliner-community/gliner_small-v2.5/tree/f227d3cd637bd4e6757ae143935316d062393341) | en; NER | models | validated | Model generation v2.5, unrelated to Fastino GLiNER2.5. |
+| `gliner-bi` | `knowledgator/gliner-bi-small-v2.0` at [3d74c1b](https://huggingface.co/knowledgator/gliner-bi-small-v2.0/tree/3d74c1bf459b8b1c0be1ecbddd679416ce005418) | en; NER | models | validated | Encodes the labels on every call. |
+| `gliner-bi-cached` | `knowledgator/gliner-bi-small-v2.0` at [3d74c1b](https://huggingface.co/knowledgator/gliner-bi-small-v2.0/tree/3d74c1bf459b8b1c0be1ecbddd679416ce005418) | en; NER | models | validated | Label embeddings computed once per run and reused. |
+| `gliner-multi` | `urchade/gliner_multi-v2.1` at [443d26d](https://huggingface.co/urchade/gliner_multi-v2.1/tree/443d26d654e0324125a96bebd8e796c14ff2efe6) | multilingual (card lists no languages; mDeBERTa-v3 backbone); NER | models | validated | No per-language accuracy published for v2.1; the English/German/Russian examples here are functional checks only. |
+| `gliner2` | `fastino/gliner2.5-base-v1` at [54785d5](https://huggingface.co/fastino/gliner2.5-base-v1/tree/54785d51df8d86a0d8f2eb212fec15871aad2c4d) | en; NER | gliner2 | validated | Separate `gliner2` package. Overlaps are resolved per label, so spans with different labels may overlap. NER only here. |
+| `encoder` | `dslim/bert-base-NER` at [d1a3e8f](https://huggingface.co/dslim/bert-base-NER/tree/d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc) | en; NER | models | validated | Fixed PER/ORG/LOC/MISC labels; MISC is dropped. Older supervised baseline, not a current recommendation. |
+| `llm` | `gpt-6-luna` | multilingual (provider claim); NER | teacher | validated | Paid; capped at 32 documents per run. The model quotes each entity and its appearance number; offsets are computed in code. |
+| `streaming` | `knowledgator/gliner-stream-pii-v1.0` at [e871777](https://huggingface.co/knowledgator/gliner-stream-pii-v1.0/tree/e871777dc4b3b688747a0433fff8d94a36fcc7b0) | en; PII (streaming) | models | validated | Buffering demo only; detector recall is not measured here. |
+
 ## Model versions are not package versions
 
 | Model generation | Python package that runs it |
 | --- | --- |
-| GLiNER v2.1 and v2.5 checkpoints (`urchade/*`, `gliner-community/*`) | `gliner` 0.2.29 |
-| GLiNER bi-encoder v2.0 (`knowledgator/gliner-bi-*-v2.0`) | `gliner` 0.2.29 |
-| GLiNER Streaming PII v1.0 | `gliner` 0.2.29 (session API since 0.2.28) |
-| Fastino GLiNER2.5 (`fastino/gliner2.5-*`) | `gliner2` 2.1.0 |
+| GLiNER v2.1 and v2.5 checkpoints (`urchade/*`, `gliner-community/*`) | `gliner` |
+| GLiNER bi-encoder v2.0 (`knowledgator/gliner-bi-*-v2.0`) | `gliner`, 0.2.29 or newer |
+| GLiNER Streaming PII v1.0 | `gliner`, 0.2.28 or newer |
+| Fastino GLiNER2.5 (`fastino/gliner2.5-*`) | `gliner2`, 2.1.0 or newer |
+
+[`pyproject.toml`](../pyproject.toml) pins the exact versions.
 
 Community **GLiNER v2.5** and Fastino **GLiNER2.5** are unrelated architectures. The
 first is a span model from the original GLiNER line (`gliner_config.json`,
@@ -186,11 +219,12 @@ checkpoints.
 - All optional extras resolve together in `uv.lock`, so `uv sync --locked
   --all-extras` installs one consistent environment. `gliner2` is a separate extra
   because it adds `peft` and `accelerate`.
-- The current model extras pin `gliner==0.2.31`, `gliner2[local]==2.1.0`,
-  `transformers==5.27.1`, `torch==2.16.0`, `onnxruntime==1.24.4` and `onnx==1.24.0`.
-  GLiNER 0.2.31 permits the patched Transformers release. The lockfile uses a
-  separate release cutoff for that exact GLiNER pin. Recorded model scores
-  belong to the original environment. The CUDA wheels do not support s390x.
+- The recorded scores come from `gliner` 0.2.29, transformers 5.1.0 and torch
+  2.11.0. The versions in `pyproject.toml` are newer: GLiNER 0.2.31 permits the
+  patched transformers release. The top of [results.md](results.md) says which runs
+  were repeated with them. `exclude-newer-package` in `pyproject.toml` allows this
+  GLiNER version, which was newer than the general limit of 7 days. The CUDA wheels
+  do not support s390x.
 - On Linux x86_64 the locked `torch==2.16.0` wheel from PyPI depends on CUDA
   libraries (`nvidia-*` packages, several GB), even for CPU-only use. Pointing
   torch at PyTorch's CPU index would change the lock for every user; that choice
@@ -202,7 +236,7 @@ checkpoints.
 - `gliner`'s word splitter treats a combining mark (decomposed Unicode, NFD) as a
   separate token, so `"Zoë"` can come back as `"Zoe"`. Normalize text to NFC
   before annotation and inference. `gliner2` keeps the mark.
-- Python 3.11-3.14 is supported; the 0.3.0 entry in
+- Python 3.12-3.14 is supported; the 0.3.0 entry in
   [CHANGELOG.md](../CHANGELOG.md) lists what was run on each version. `gliner2`
   2.1.0 declares Python classifiers only up to 3.12, but its real-model tests
   passed on 3.13 and 3.14 as well.

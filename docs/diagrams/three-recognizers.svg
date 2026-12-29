@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="496" viewBox="0 0 840 496" role="img" preserveAspectRatio="xMidYMid meet" data-visual-system="byte-diagram-v2" data-theme="light" aria-labelledby="ner-three-recognizers-title ner-three-recognizers-desc" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+<title id="ner-three-recognizers-title">BERT returns the German word for “later” as a person, with a score of 1.00</title><desc id="ner-three-recognizers-desc">The German text “Angela Merkel besuchte Siemens in München. Später traf Merkel Ingenieure von Siemens.” has five names. BERT: 3 of 5 right, 3 wrong. GLiNER v2.1 medium: 4 of 5 right, 0 wrong. GLiNER v2.5 small: 5 of 5 right, 0 wrong. BERT returns Später, which means later, as a person with a score of 1.00, and both mentions of Siemens as a person.</desc>
+<style data-visual-system="byte-diagram-v2">* { animation: none !important; }</style>
+<defs><marker id="ner-three-recognizers-arrow-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#17211B"/></marker><marker id="ner-three-recognizers-arrow-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#F2148E"/></marker></defs>
+<rect width="840" height="496" rx="14" fill="#F7F7F4"/>
+<text x="32" y="48" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700" fill="#17211B">BERT returns the German word for “later” as a person, with a score of 1.00</text>
+<text x="32" y="78" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#17211B">Two German sentences with five names. The result of a recognizer counts only if start, end and label are right.</text>
+<rect x="36" y="101" width="115.8" height="28" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<rect x="233.79999999999998" y="101" width="64.19999999999999" height="28" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<rect x="328.4" y="101" width="64.19999999999999" height="28" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<rect x="509" y="101" width="55.599999999999994" height="28" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<rect x="698.1999999999999" y="101" width="64.19999999999999" height="28" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<text textLength="731.0" x="38" y="121" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14.2" font-weight="600" fill="#17211B">Angela Merkel besuchte Siemens in München. Später traf Merkel Ingenieure von Siemens.</text>
+<text x="93.9" y="149" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">person</text>
+<text x="265.9" y="149" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">organization</text>
+<text x="360.5" y="149" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">location</text>
+<text x="536.8" y="149" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">person</text>
+<text x="730.3" y="149" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">organization</text>
+<text x="433.59999999999997" y="149" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">“later”</text>
+<path d="M32 174h776" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="32" y="198" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#17211B">BERT</text>
+<text x="76.94400000000002" y="198" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E">trained on English news</text>
+<text x="808" y="198" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#C50E72" text-anchor="end">3 of 5 right, 3 wrong</text>
+<rect x="33.00000000000001" y="210" width="121.8" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="213.89999999999998" y="210" width="104" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="323.5" y="210" width="74" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="505.79999999999995" y="210" width="62" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="678.3" y="210" width="104" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+
+<rect x="38" y="216" width="111.8" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="93.9" y="244" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">person</text>
+<text x="93.9" y="260" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">1.00</text>
+<rect x="235.79999999999998" y="216" width="60.199999999999996" height="12" rx="4" fill="#F2148E" stroke="none" stroke-width="1.5"/>
+<text x="265.9" y="244" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#C50E72" text-anchor="middle">person</text>
+<text x="265.9" y="260" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#C50E72" text-anchor="middle">0.73</text>
+<rect x="330.4" y="216" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="360.5" y="244" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">location</text>
+<text x="360.5" y="260" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.99</text>
+<rect x="407.8" y="216" width="51.599999999999994" height="12" rx="4" fill="#F2148E" stroke="none" stroke-width="1.5"/>
+<text x="433.6" y="244" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#C50E72" text-anchor="middle">person</text>
+<text x="433.6" y="260" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#C50E72" text-anchor="middle">1.00</text>
+<rect x="511" y="216" width="51.599999999999994" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="536.8" y="244" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">person</text>
+<text x="536.8" y="260" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.98</text>
+<rect x="700.1999999999999" y="216" width="60.199999999999996" height="12" rx="4" fill="#F2148E" stroke="none" stroke-width="1.5"/>
+<text x="730.3" y="244" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#C50E72" text-anchor="middle">person</text>
+<text x="730.3" y="260" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#C50E72" text-anchor="middle">0.50</text>
+<path d="M32 272h776" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="32" y="296" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#17211B">GLiNER v2.1 medium</text>
+
+<text x="808" y="296" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#0B6B45" text-anchor="end">4 of 5 right, 0 wrong</text>
+<rect x="33.00000000000001" y="308" width="121.8" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="213.89999999999998" y="308" width="104" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="323.5" y="308" width="74" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="505.79999999999995" y="308" width="62" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="678.3" y="308" width="104" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="511" y="314" width="51.599999999999994" height="12" rx="4" fill="#F7F7F4" stroke="#59645E" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="536.8" y="342" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">missed</text>
+<rect x="38" y="314" width="111.8" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="93.9" y="342" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">person</text>
+<text x="93.9" y="358" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.99</text>
+<rect x="235.79999999999998" y="314" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="265.9" y="342" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">organization</text>
+<text x="265.9" y="358" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.98</text>
+<rect x="330.4" y="314" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="360.5" y="342" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">location</text>
+<text x="360.5" y="358" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.96</text>
+<rect x="700.1999999999999" y="314" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="730.3" y="342" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">organization</text>
+<text x="730.3" y="358" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.98</text>
+<path d="M32 370h776" fill="none" stroke="#D8DDD9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="32" y="394" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#17211B">GLiNER v2.5 small</text>
+
+<text x="808" y="394" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#0B6B45" text-anchor="end">5 of 5 right, 0 wrong</text>
+<rect x="33.00000000000001" y="406" width="121.8" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="213.89999999999998" y="406" width="104" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="323.5" y="406" width="74" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="505.79999999999995" y="406" width="62" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+<rect x="678.3" y="406" width="104" height="56" rx="8" fill="#F2F2F5" stroke="none" stroke-width="1.5"/>
+
+<rect x="38" y="412" width="111.8" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="93.9" y="440" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">person</text>
+<text x="93.9" y="456" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">1.00</text>
+<rect x="235.79999999999998" y="412" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="265.9" y="440" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">organization</text>
+<text x="265.9" y="456" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">1.00</text>
+<rect x="330.4" y="412" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="360.5" y="440" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">location</text>
+<text x="360.5" y="456" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">1.00</text>
+<rect x="511" y="412" width="51.599999999999994" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="536.8" y="440" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">person</text>
+<text x="536.8" y="456" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.61</text>
+<rect x="700.1999999999999" y="412" width="60.199999999999996" height="12" rx="4" fill="#0B6B45" stroke="none" stroke-width="1.5"/>
+<text x="730.3" y="440" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#17211B" text-anchor="middle">organization</text>
+<text x="730.3" y="456" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#17211B" text-anchor="middle">0.99</text>
+</svg>

@@ -1,182 +1,141 @@
 # NER field guide
 
-![Check which names a recognizer finds. Documents, recognition, evaluation.](docs/workflow.svg)
+Runs GLiNER, BERT and an LLM on the same sentences and shows which names each of them finds, misses or gets wrong.
 
-With [uv](https://docs.astral.sh/uv/) and Make, run these commands from the repository root. Python 3.14 is the default.
+Named entity recognition (NER) finds the people, organizations and places in a text. GLiNER is a family of small models that look for any
+label you write, without training. This repository is for engineers who must choose a model, or check the one they have. It belongs to the
+article [NER Guide 2026: GLiNER, spaCy, Transformers, and LLMs](https://slavadubrov.com/blog/2026/04/02/ner-guide/).
 
-```sh
-make setup
-make test
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/three-recognizers.dark.svg">
+  <img alt="Three recognizers read a German text with five names. BERT gets 3 right and 3 wrong, and returns Später, the word for later, as a person with a score of 1.00. GLiNER v2.1 finds 4 and misses the second Merkel. GLiNER v2.5 finds all 5." src="docs/diagrams/three-recognizers.svg" width="840">
+</picture>
+
+A few sentences show the kind of errors that a model makes. They do not measure its accuracy. The [results](#results) use 2,000 sentences.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/). Start without a model. This command scores a list of four names on three short texts:
+
+```bash
+git clone https://github.com/slavadubrov/ner-field-guide.git
+cd ner-field-guide
+uv sync                               # 50 MB of packages
+uv run python -m ner_demo.evaluate    # no model and no key
 ```
 
-Companion code for the article
-[NER Guide 2026: GLiNER, spaCy, Transformers, and LLMs](https://slavadubrov.com/blog/2026/04/02/ner-guide/).
+The models need PyTorch and other packages: 280 MB on a Mac and 3.3 GB on Linux, because PyTorch brings its NVIDIA libraries there.
+The model `gliner25` is another 0.7 GB. You do not need a GPU.
 
-A small reference project for engineers who need to choose or check a named
-entity recognition (NER) model. It runs pinned GLiNER-family checkpoints and two
-baselines on the same pinned documents and scores them as exact character spans,
-with failed and missing documents kept in the denominator. It also contains the
-article's other workflows: reviewed LLM annotations as GLiNER training input,
-ONNX FP32/INT8 export checks, and buffered streaming PII redaction.
-
-It is not a leaderboard. The runs below check that each path works under one set
-of rules on one machine; they do not rank model families.
-
-The code follows these article sections: GLiNER, its bi-encoder, and GLiNER2.5
-(quickstart and adapters); evaluating NER (scorer and evaluation runner); LLMs as
-teachers (annotation and training input); deployment optimization (ONNX); and
-streaming PII.
-
-## Install and run the offline example
-
-Python 3.11-3.14 and [uv](https://docs.astral.sh/uv/). The base package uses only
-the standard library.
-
-```sh
-uv sync --locked
-uv run python -m scripts.run_all
+```bash
+uv sync --all-extras
+uv run python -m ner_demo.quickstart --model gliner25 --examples --download
 ```
 
-This scores a literal-dictionary adapter on three synthetic documents (repeated
-mentions, non-ASCII text, an empty document) and prints the report table. It
-downloads nothing and needs no credentials. Output is written to
-`artifacts/evaluation.json`; `artifacts/` is git-ignored.
+This prints the names in an English, a German and a Russian text, with their character positions, labels and scores. Without
+`--download` it uses only the models that are already on your computer.
 
-## Run a real model
-
-Model weights download only when a command gets `--download`. Checkpoints take
-roughly 0.4-2.7 GB each.
-
-```sh
-uv sync --locked --all-extras
-uv run python -m ner_demo.quickstart --model gliner2 --examples --download
-HF_HUB_OFFLINE=1 uv run python -m ner_demo.quickstart --model gliner2 --examples
+```
+example:de: 5/5 gold spans found
+  [0:13] 'Angela Merkel' person 1.00
+  [23:30] 'Siemens' organization 1.00
+  [34:41] 'München' location 1.00
+  [55:61] 'Merkel' person 0.61
+  [77:84] 'Siemens' organization 0.99
 ```
 
-`--examples` runs one English, one German, and one Russian sentence and prints
-each span with its character offsets and the model's score. They are functional
-checks of offsets and repeated mentions, not an accuracy test. Without
-`--examples` the quickstart prints the spans for one English sentence.
+## Choose a model
 
-## Supported models
+| Run name | Model | Labels | Language | Download |
+| --- | --- | --- | --- | --- |
+| `gliner-bi-cached` | GLiNER bi-encoder v2.0, small | any | English | 0.4 GB |
+| `gliner25` | GLiNER v2.5, small | any | English | 0.7 GB |
+| `gliner` | GLiNER v2.1, medium | any | English | 0.8 GB |
+| `gliner-multi` | GLiNER v2.1, multilingual | any | many | 1.2 GB |
+| `gliner2` | GLiNER2.5 from Fastino, base | any | English | 0.8 GB |
+| `encoder` | BERT, trained on English news | three | English | 0.4 GB |
+| `llm` | `gpt-6-luna` from OpenAI | any | many | paid API |
 
-`Run name` is the value for `--model` (quickstart) and `--models` (evaluation).
+The run name is the value of `--model` above. Only `llm` has [another command](docs/models.md#all-run-names). BERT knows person,
+organization and location. The other models accept your own labels, for example `product`. [docs/models.md](docs/models.md) has the exact
+revision and the license of each model, and says which models are left out.
 
-| Run name | Family (role) | Checkpoint @ revision | Languages; task | Extra | Command | Status | Limitations |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `rules` | Literal dictionary (smoke test) | - | any; NER | - | `uv run python -m ner_demo.evaluate` | validated | Matches four known strings; no general recall. |
-| `gliner` | GLiNER v2.1 (urchade) (baseline) | `urchade/gliner_medium-v2.1` @ `40ec419335d09393f298636f471328b722c6da9e` | en; NER | models | `uv run --extra models python -m ner_demo.quickstart --model gliner --examples --download` | validated | Article reproducibility baseline; only model with a validated ONNX FP32/INT8 path. |
-| `gliner25` | GLiNER v2.5 (gliner-community) (current) | `gliner-community/gliner_small-v2.5` @ `f227d3cd637bd4e6757ae143935316d062393341` | en; NER | models | `uv run --extra models python -m ner_demo.quickstart --model gliner25 --examples --download` | validated | Model generation v2.5, unrelated to Fastino GLiNER2.5. |
-| `gliner-bi` | GLiNER bi-encoder v2.0 (Knowledgator) (current) | `knowledgator/gliner-bi-small-v2.0` @ `3d74c1bf459b8b1c0be1ecbddd679416ce005418` | en; NER | models | `uv run --extra models python -m ner_demo.quickstart --model gliner-bi --examples --download` | validated | Encodes the labels on every call. |
-| `gliner-bi-cached` | GLiNER bi-encoder v2.0 (Knowledgator) (current) | `knowledgator/gliner-bi-small-v2.0` @ `3d74c1bf459b8b1c0be1ecbddd679416ce005418` | en; NER | models | `uv run --extra models python -m ner_demo.quickstart --model gliner-bi-cached --examples --download` | validated | Label embeddings computed once per run and reused. |
-| `gliner-multi` | GLiNER v2.1 multilingual (urchade) (current) | `urchade/gliner_multi-v2.1` @ `443d26d654e0324125a96bebd8e796c14ff2efe6` | multilingual (card lists no languages; mDeBERTa-v3 backbone); NER | models | `uv run --extra models python -m ner_demo.quickstart --model gliner-multi --examples --download` | validated | No per-language accuracy published for v2.1; the English/German/Russian examples here are functional checks only. |
-| `gliner2` | GLiNER2.5 (Fastino) (current) | `fastino/gliner2.5-base-v1` @ `54785d51df8d86a0d8f2eb212fec15871aad2c4d` | en; NER | gliner2 | `uv run --extra gliner2 python -m ner_demo.quickstart --model gliner2 --examples --download` | validated | Separate `gliner2` package. Overlaps are resolved per label, so spans with different labels may overlap. NER only here. |
-| `encoder` | BERT token classification (CoNLL-2003) (baseline) | `dslim/bert-base-NER` @ `d1a3e8f13f8c3566299d95fcfc9a8d2382a9affc` | en; NER | models | `uv run --extra models python -m ner_demo.quickstart --model encoder --examples --download` | validated | Fixed PER/ORG/LOC/MISC labels; MISC is dropped. Older supervised baseline, not a current recommendation. |
-| `llm` | OpenAI structured outputs (paid, opt-in) (baseline) | `gpt-6-luna` | multilingual (provider claim); NER | teacher | `uv run --extra teacher python -m ner_demo.evaluate --models llm --allow-paid --repeats 1 --warmups 0` | validated | Paid; capped at 32 documents per run. The model quotes each entity and its appearance number; offsets are computed in code. |
-| `streaming` | GLiNER Streaming PII (Knowledgator) (current) | `knowledgator/gliner-stream-pii-v1.0` @ `e871777dc4b3b688747a0433fff8d94a36fcc7b0` | en; PII (streaming) | models | `uv run --extra models python -m ner_demo.streaming --download` | validated | Buffering demo only; detector recall is not measured here. |
+## How a comparison works
 
-Status: **validated** means loaded from the pinned revision and run on real text
-here on 2026-10-22, offline (`HF_HUB_OFFLINE=1`); **contract** means covered only
-by offline tests with fakes or mocks. Checkpoints, revisions, and licenses were
-verified on 2026-10-22. Sources, integration details, and the models considered
-but not integrated (including Otter and GLiNER-X) are in
-[docs/models.md](docs/models.md). Model licenses are those of the checkpoints;
-this repository's MIT license covers only its own code.
+`make data`, `make sweep` and `make compare` repeat the comparison below. The first run downloads 4.3 GB of models.
 
-## Compare models
+1. `make data` downloads sentences from [Few-NERD](https://huggingface.co/datasets/DFKI-SLT/few-nerd), which is English Wikipedia
+   text with labelled names: 500 validation sentences and 2,000 test sentences.
+2. `make sweep` runs each GLiNER model on the 500 sentences with nine thresholds and keeps the best one. These models give every name a
+   score, and names below the threshold are dropped. BERT and the LLM have no threshold.
+3. `make compare` runs each model on the 2,000 test sentences with the threshold from step 2. It stops if a sentence is in both files.
+4. [`score`](ner_demo/core.py) counts a name only if the start, the end and the label are right. A wrong position or label is one wrong
+   result and one missed name. A sentence on which a model fails still counts, with all its names missed.
 
-Import pinned Few-NERD slices (CC-BY-SA-4.0), choose thresholds on the validation
-slice, and compare on the test slice:
+Each run writes one JSON file with every answer, the model revisions, the thresholds, the package versions and the computer. On an
+Apple M4, step 2 takes about 15 minutes and step 3 about 6, calculated from the recorded times.
 
-```sh
-uv run python -m ner_demo.data --split validation --limit 500
-uv run python -m ner_demo.data --split test --limit 2000 \
-  --exclude artifacts/few-nerd-validation.json --output artifacts/few-nerd-test-2000.json
-uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-validation.json \
-  --models gliner gliner25 gliner-bi gliner-bi-cached gliner-multi gliner2 \
-  --sweep 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.95 0.97 --repeats 1 --warmups 0 \
-  --output artifacts/thresholds-validation-500.json
-uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-test-2000.json \
-  --models rules encoder gliner gliner25 gliner-bi gliner-bi-cached gliner-multi gliner2 \
-  --thresholds-from artifacts/thresholds-validation-500.json --repeats 1 \
-  --output artifacts/comparison-test-2000.json
+## Results
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/f1-and-time.dark.svg">
+  <img alt="F1 and median time per sentence. GLiNER bi-encoder 0.701 in 11.9 ms, BERT 0.687 in 16.7 ms, GLiNER v2.5 0.695 in 24.8 ms, GLiNER2.5 0.668 in 35.1 ms: the intervals of these four overlap between 0.681 and 0.686. GLiNER v2.1 0.638 in 37.1 ms, multilingual v2.1 0.639 in 39.7 ms. gpt-6-luna 0.656 in 1,573 ms, on only 32 sentences." src="docs/diagrams/f1-and-time.svg" width="840">
+</picture>
+
+- The intervals of the four models on the left overlap, so this test does not show which of them is the most accurate. Try the bi-encoder
+  first, because it is the fastest.
+- Both GLiNER v2.1 models score lower than the bi-encoder and GLiNER v2.5.
+- `gpt-6-luna` read only 32 sentences, for $0.0015. Its interval includes the scores of all other models.
+
+The runs are from 22 October 2026. [docs/results.md](docs/results.md) has the full tables: precision, recall, the scores per label and
+per threshold, and the smaller tests.
+
+## Use your own sentences
+
+Write two JSON files in this form, one to choose the thresholds and one for the test. They must not share a sentence. `start` and
+`end` are Python character positions, so `text[start:end]` is the name.
+
+```json
+{
+  "manifest": {"labels": ["product", "city"]},
+  "documents": [
+    {"document_id": "1", "text": "Ship two ZenFone 6 to Berlin.", "entities": [
+      {"start": 9, "end": 18, "text": "ZenFone 6", "label": "product"},
+      {"start": 22, "end": 28, "text": "Berlin", "label": "city"}
+    ]}
+  ]
+}
 ```
 
-Add `--download` to a command the first time it needs a checkpoint that is not cached.
-The smaller integration check that the article used is the first 32 test
-sentences at a fixed threshold of 0.5:
-
-```sh
-uv run python -m ner_demo.data --split test --limit 32
-uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-test.json \
-  --models rules encoder gliner gliner25 gliner-bi gliner-bi-cached gliner-multi gliner2 \
-  --output artifacts/comparison-test-32.json
+```bash
+make sweep DEV=dev.json MODELS="gliner gliner25"
+make compare TEST=test.json MODELS="gliner gliner25"
 ```
 
-Each run writes one JSON file with the dataset manifest, per-model configuration
-(checkpoint, revision, threshold), environment, every raw prediction, and the
-metrics, then prints Markdown tables (`python -m ner_demo.report <file>` prints
-them again). The runner refuses to choose thresholds on a `test` split or to
-reuse them on the documents they were chosen on. Scoring rules, the
-input-length policy, and how to read each column are in
-[docs/evaluation.md](docs/evaluation.md).
+Both commands print the scores and write them to `artifacts/`. [docs/evaluation.md](docs/evaluation.md) explains each column.
 
-## Results recorded on 2026-10-22
+## Other parts of the article
 
-Thresholds were chosen on 500 validation sentences; scores are on 2,000 test
-sentences (3,779 gold spans) of Few-NERD's person/organization/location task.
-Apple M4, CPU, batch 1, 4 torch threads, one warmup, one repeat.
+| Task | Command |
+| --- | --- |
+| [Let an LLM propose labels](docs/workflows.md#llm-annotations-and-training-input-paid-opt-in) | `uv run python -m ner_demo.teacher --allow-paid` |
+| [Turn reviewed labels into GLiNER training files](docs/workflows.md#llm-annotations-and-training-input-paid-opt-in) | `uv run python -m ner_demo.training reviewed.jsonl` |
+| [Export GLiNER to ONNX](docs/workflows.md#onnx-fp32-and-int8-validated-for-gliner-only), 1.1 GB | `uv run python -m ner_demo.onnx_check` |
+| [Mask personal data in a text stream](docs/workflows.md#streaming-pii-buffering) | `uv run python -m ner_demo.streaming` |
 
-| Run name | Label space | Threshold | P | R | F1 | F1 95% CI | Load ms | First call ms | p50 ms |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rules` | fixed | - | 0.167 | 0.001 | 0.003 | 0.001-0.005 | 0 | 0 | 0.0 |
-| `encoder` | fixed | - | 0.635 | 0.747 | 0.687 | 0.666-0.705 | 1571 | 476 | 16.7 |
-| `gliner` | open | 0.7 | 0.613 | 0.665 | 0.638 | 0.618-0.659 | 3692 | 57 | 37.1 |
-| `gliner25` | open | 0.8 | 0.656 | 0.740 | 0.695 | 0.677-0.713 | 2425 | 31 | 24.8 |
-| `gliner-bi` | open | 0.5 | 0.729 | 0.675 | 0.701 | 0.681-0.719 | 1134 | 20 | 16.3 |
-| `gliner-bi-cached` | open | 0.5 | 0.729 | 0.675 | 0.701 | 0.681-0.719 | 1280 | 15 | 11.9 |
-| `gliner-multi` | open | 0.8 | 0.641 | 0.636 | 0.639 | 0.618-0.660 | 6270 | 43 | 39.7 |
-| `gliner2` | open | 0.95 | 0.687 | 0.649 | 0.668 | 0.651-0.686 | 2939 | 43 | 35.1 |
+Add `--download` when a model is not on your computer yet. Only commands with `--allow-paid` call a paid API. They read
+`OPENAI_API_KEY` from `.env`; [.env.example](.env.example) shows the form.
 
-Every run attempted and scored all 2,000 documents. The bi-encoder, community
-GLiNER v2.5, and the fixed-label BERT baseline have overlapping 95% intervals,
-so this slice does not separate them; GLiNER v2.1 medium and multilingual v2.1
-score lower. The newest checkpoint, GLiNER2.5, does not have the highest F1
-here. The paid `gpt-6-luna` baseline, run on the 32-sentence slice only, scored
-F1 0.656 (0.516-0.785) when it quoted entities and the code computed offsets, and
-0.065 when it wrote offsets itself. Per-label
-scores, threshold sweeps, the 32-sentence check, ONNX FP32/INT8,
-label caching, the multilingual examples, and the article's historical numbers
-(kept separate from these) are in [docs/results.md](docs/results.md).
+## Limits
 
-## Other workflows
+- The results come from one computer, one sentence at a time, and from three labels in one English dataset.
+- A text that is too long for a model is rejected. The limit is 384 words for `gliner` and 2,048 for the bi-encoder.
+- The streaming command returns nothing before the text ends, and the model can miss personal data.
+- The repository prepares training files, but it does not train a model.
 
-| Workflow | Command | Details |
-| --- | --- | --- |
-| LLM annotations (paid, needs `--allow-paid` and `OPENAI_API_KEY`) | `uv run --extra teacher python -m ner_demo.teacher --allow-paid` | [docs/workflows.md](docs/workflows.md#llm-annotations-and-training-input-paid-opt-in) |
-| Reviewed annotations to GLiNER training files | `uv run --extra models python -m ner_demo.training artifacts/reviewed.jsonl` | [docs/workflows.md](docs/workflows.md#llm-annotations-and-training-input-paid-opt-in) |
-| ONNX FP32/INT8 parity check (`gliner` only) | `uv run --extra models --extra onnx python -m ner_demo.onnx_check --dataset artifacts/few-nerd-test.json --output artifacts/onnx-comparison` | [docs/workflows.md](docs/workflows.md#onnx-fp32-and-int8-validated-for-gliner-only) |
-| Streaming PII buffering | `uv run --extra models python -m ner_demo.streaming --download` | [docs/workflows.md](docs/workflows.md#streaming-pii-buffering) |
+## Development
 
-No command makes a paid request unless it is given `--allow-paid`. Never commit
-credentials, weights, datasets, or predictions.
+`make check` runs Ruff, Pyrefly, Skylos and the tests, which use stand-ins for the models and the API. `make help` lists all commands.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to add a model and how to run the tests with real models.
 
-## Tests
-
-```sh
-uv run python -m unittest discover -s tests -v       # offline contract tests
-NER_LOCAL_CHECKS=1 HF_HUB_OFFLINE=1 uv run --all-extras \
-  python -m unittest tests.test_real_models -v        # real pinned weights, opt-in
-```
-
-The offline tests use fakes, synthetic documents, and a mock HTTP transport
-through the real OpenAI SDK; CI runs them with ruff, the package build, and a
-smoke run of the built wheel on Python 3.11 and 3.14. The real-model tests load
-cached checkpoints and never download or call a paid API.
-
-## Contributing and license
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, required checks, and how to add
-an adapter or evaluation data, and [CHANGELOG.md](CHANGELOG.md) for release
-notes. The code is MIT-licensed ([LICENSE](LICENSE)). Few-NERD and every model
-checkpoint keep their own licenses.
+[Changelog](CHANGELOG.md) · [MIT License](LICENSE), for the code. Few-NERD and the models have their own licenses.

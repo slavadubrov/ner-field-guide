@@ -3,20 +3,24 @@
 import argparse
 import time
 import uuid
+from collections.abc import Sequence
+from typing import Any, Self
 
 from ner_demo.core import validate_span
-from ner_demo.models import load_gliner
+from ner_demo.models import load_gliner, load_or_exit
 
 
 class BufferedPII:
-    """ponytail: whole-session buffer; bounded memory, full-session release delay.
+    """Hold the whole text of a session and release it masked at the end.
 
-    A finite chunk lookbehind cannot guarantee detection of arbitrarily long PII.
+    The memory is bounded, but the reader waits for the complete input. A finite chunk lookbehind cannot guarantee detection of arbitrarily long PII.
     Use a separately validated incremental release policy if latency demands it.
     This prevents premature release, not detector false negatives.
     """
 
-    def __init__(self, model, labels, max_chars=16000):
+    def __init__(
+        self, model: Any, labels: Sequence[str], max_chars: int = 16000
+    ) -> None:
         self.model, self.labels = model, list(labels)
         self.session_id = str(uuid.uuid4())
         self.text, self.pending, self.closed = "", "", False
@@ -24,7 +28,7 @@ class BufferedPII:
         self.started = time.perf_counter()
         self.release_delay_ms = None
 
-    def push(self, chunk):
+    def push(self, chunk: str) -> str:
         if self.closed:
             raise ValueError("session is closed")
         try:
@@ -65,7 +69,7 @@ class BufferedPII:
             self.close()
             raise
 
-    def finish(self):
+    def finish(self) -> str:
         if self.closed:
             raise ValueError("session is closed")
         try:
@@ -86,24 +90,28 @@ class BufferedPII:
         finally:
             self.close()
 
-    def close(self):
+    def close(self) -> None:
         if not self.closed:
             self.closed = True
             self.text = self.pending = ""
             self.model.clear_session(self.session_id)
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: object) -> None:
         self.close()
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--download", action="store_true")
+    parser.add_argument(
+        "--download", action="store_true", help="allow the download of the model"
+    )
     args = parser.parse_args()
-    model = load_gliner("streaming", args.download)
+    model = load_or_exit(
+        "streaming", args.download, lambda: load_gliner("streaming", args.download)
+    )
     if not callable(getattr(model, "clear_session", None)):
         raise RuntimeError("loaded checkpoint does not support streaming sessions")
     with BufferedPII(model, ["person", "email address"]) as session:

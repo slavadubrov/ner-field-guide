@@ -10,17 +10,19 @@ import re
 import shutil
 import time
 from pathlib import Path
+from typing import Any
 
 from ner_demo.core import LABELS, digest, load_bundle, smoke_documents
 from ner_demo.evaluate import environment, evaluate
-from ner_demo.models import gliner_predict, load_gliner
+from ner_demo.models import gliner_predict, load_gliner, load_or_exit
 from ner_demo.registry import MODELS
 
 # INT8 may lose at most this much micro recall against PyTorch (one span in 50).
 INT8_MAX_RECALL_DROP = 0.02
 
 
-def validate_package(path):
+def validate_package(path: str | Path) -> int:
+    """Check that an ONNX folder is complete and loads offline. Return its bytes."""
     import onnx
 
     path = Path(path)
@@ -49,7 +51,7 @@ def validate_package(path):
     return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
 
 
-def sort_graph(graph):
+def sort_graph(graph: Any) -> set[str]:
     """Include subgraph captures when ordering nodes.
 
     The pinned ORT quantizer can place a node before values captured by its `If`
@@ -93,7 +95,7 @@ def sort_graph(graph):
     )
 
 
-def ffn_output_nodes(graph):
+def ffn_output_nodes(graph: Any) -> list[str]:
     """DeBERTa FFN down-projections (`layer.N/output/dense`), kept in FP32.
 
     Measured on gliner_medium-v2.1: dynamically quantizing only these twelve
@@ -108,7 +110,8 @@ def ffn_output_nodes(graph):
     ]
 
 
-def quantize_package(fp32, int8):
+def quantize_package(fp32: Path, int8: Path) -> None:
+    """Write INT8 weights into `int8`, a copy of the `fp32` folder."""
     import onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
@@ -126,7 +129,7 @@ def quantize_package(fp32, int8):
     validate_package(int8)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output", type=Path, default=Path("artifacts/onnx-comparison")
@@ -135,11 +138,16 @@ def main():
     parser.add_argument(
         "--reuse", action="store_true", help="Validate existing complete packages"
     )
+    parser.add_argument(
+        "--download", action="store_true", help="allow the download of the model"
+    )
     args = parser.parse_args()
     from gliner import GLiNER
 
     initialized = time.perf_counter()
-    model = load_gliner()
+    model = load_or_exit(
+        "gliner", args.download, lambda: load_gliner(download=args.download)
+    )
     initialization_ms = 1000 * (time.perf_counter() - initialized)
     fp32, int8 = args.output / "fp32", args.output / "int8"
     if not args.reuse:

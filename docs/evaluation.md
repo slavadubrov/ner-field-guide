@@ -33,7 +33,9 @@ Every run reports four document counts next to the metrics: **attempted** (the
 adapter was called), **scored** (completed with only valid spans), **failed**
 (the adapter raised or returned an error), and **missing** (never attempted). A
 model that fails to load is never called, so all its documents count as missing
-and the report marks the row "load failed" with the exception type.
+and the report marks the row "load failed" with the exception type. The command
+still saves the results of the other models. Then it says what is missing and ends
+with exit code 1.
 
 ## Dataset: pinned Few-NERD slices
 
@@ -74,15 +76,9 @@ GLiNER-family adapters (`gliner`, `gliner25`, `gliner-bi`, `gliner-bi-cached`,
 adapters (`encoder`, `rules`) and the LLM have none, and their threshold is
 recorded as `null`.
 
-```sh
-# Development data: score each threshold, keep the best micro F1 per model.
-python -m ner_demo.evaluate --dataset artifacts/few-nerd-validation.json \
-  --models gliner gliner25 --sweep 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.95 0.97 \
-  --repeats 1 --warmups 0 --output artifacts/thresholds.json
-# Test data: reuse those thresholds.
-python -m ner_demo.evaluate --dataset artifacts/few-nerd-test.json \
-  --models encoder gliner gliner25 --thresholds-from artifacts/thresholds.json
-```
+`--sweep` on development data scores each threshold and keeps the best micro F1 per
+model. `--thresholds-from` on test data uses those thresholds. The commands are
+[below](#commands).
 
 The runner refuses a sweep on a dataset whose manifest says `split: test`, refuses
 `--thresholds-from` when any document text overlaps the documents the thresholds
@@ -172,7 +168,50 @@ the message, because provider errors can contain request text.
 | Small | first 32 Few-NERD test sentences | fixed 0.5 | 3 | Integration check; matches the article's runs |
 | Larger | first 500 validation sentences for thresholds, first 2,000 test sentences for the comparison | development sweep 0.3-0.97 | 1 | The documented comparison |
 
-The exact commands are in the README. The larger configuration is still a
-three-label slice of one English Wikipedia dataset scored on one machine. Treat
-its results as a check of these adapters under these rules, not as a general
-ranking of the model families.
+The larger configuration is still a three-label slice of one English Wikipedia
+dataset scored on one machine. Treat its results as a check of these adapters
+under these rules, not as a general ranking of the model families.
+
+## Commands
+
+`make data`, `make sweep` and `make compare` run the larger configuration.
+`make -n sweep` prints a command without running it. `MODELS`, `DEV` and `TEST`
+choose the models and the two files:
+
+```sh
+make sweep DEV=dev.json MODELS="gliner25 gliner2"
+make compare TEST=test.json MODELS="gliner25 gliner2"
+```
+
+The recorded results come from these commands. Add `--download` the first time a
+command needs a model:
+
+```sh
+uv run python -m ner_demo.data --split validation --limit 500
+uv run python -m ner_demo.data --split test --limit 2000 \
+  --exclude artifacts/few-nerd-validation.json --output artifacts/few-nerd-test-2000.json
+uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-validation.json \
+  --models gliner gliner25 gliner-bi gliner-bi-cached gliner-multi gliner2 \
+  --sweep 0.3 0.4 0.5 0.6 0.7 0.8 0.9 0.95 0.97 --repeats 1 --warmups 0 \
+  --output artifacts/thresholds-validation-500.json
+uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-test-2000.json \
+  --models rules encoder gliner gliner25 gliner-bi gliner-bi-cached gliner-multi gliner2 \
+  --thresholds-from artifacts/thresholds-validation-500.json --repeats 1 \
+  --output artifacts/comparison-test-2000.json
+```
+
+The small configuration, the first 32 test sentences with the threshold 0.5:
+
+```sh
+uv run python -m ner_demo.data --split test --limit 32
+uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-test.json \
+  --models rules encoder gliner gliner25 gliner-bi gliner-bi-cached gliner-multi gliner2 \
+  --output artifacts/comparison-test-32.json
+```
+
+The same 32 sentences with the paid model (needs `OPENAI_API_KEY`):
+
+```sh
+uv run python -m ner_demo.evaluate --dataset artifacts/few-nerd-test.json \
+  --models llm --allow-paid --repeats 1 --warmups 0 --output artifacts/llm-test-32.json
+```

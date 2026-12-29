@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="456" viewBox="0 0 840 456" role="img" preserveAspectRatio="xMidYMid meet" data-visual-system="byte-diagram-v2" data-theme="dark" aria-labelledby="ner-quote-not-offset-title ner-quote-not-offset-desc" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+<title id="ner-quote-not-offset-title">gpt-6-luna finds the names but miscounts the characters</title><desc id="ner-quote-not-offset-desc">The same sentence with two ways to ask for the position of Arm. Asked for start and end, the model writes 41 and 44, but these characters are a space and the word of, so the code rejects the span. Asked for the quote, the model writes Arm, occurrence 1, and the code finds it at 45 to 48. On 32 sentences the first way loses 65 of 70 spans and reaches F1 0.065. The second way loses 0 of 77 and reaches F1 0.656.</desc>
+<style data-visual-system="byte-diagram-v2">* { animation: none !important; }</style>
+<defs><marker id="ner-quote-not-offset-arrow-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#EDF5F0"/></marker><marker id="ner-quote-not-offset-arrow-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#FF6FB6"/></marker></defs>
+<rect width="840" height="456" rx="14" fill="#0C1210"/>
+<text x="32" y="48" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700" fill="#EDF5F0">gpt-6-luna finds the names but miscounts the characters</text>
+<text x="32" y="78" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#EDF5F0">One sentence, and two ways to ask for the position of “Arm”. The counts are from 32 test sentences.</text>
+<rect x="32" y="102" width="776" height="74" rx="10" fill="#1B2621" stroke="#2B3B33" stroke-width="1"/>
+<text x="48" y="130" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#EDF5F0">Ask for start and end</text>
+<text x="48" y="156" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0">"start": 41, "end": 44, "text": "Arm"</text>
+<text x="792" y="130" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#FF6FB6" text-anchor="end">65 of 70 names rejected</text>
+<text x="792" y="156" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#EDF5F0" text-anchor="end">F1 0.065</text>
+<path d="M597.75 176V243" fill="none" stroke="#FF6FB6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M578.6999999999999 244H616.8V276H578.6999999999999Z" fill="#2B1622" stroke="#FF6FB6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="583.75" y="218" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#FF6FB6" text-anchor="end">characters 41 to 44 are “ of”</text>
+<path d="M629.5 244H667.5999999999999V276H629.5Z" fill="#13251C" stroke="#71D6A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text textLength="723.9" x="58" y="266" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="21" font-weight="600" fill="#EDF5F0">NVIDIA announced its proposed acquisition of Arm in 2020.</text>
+<path d="M58 280v6" fill="none" stroke="#A8B8AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="58" y="302" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">0</text>
+<path d="M185 280v6" fill="none" stroke="#A8B8AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="185" y="302" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">10</text>
+<path d="M312 280v6" fill="none" stroke="#A8B8AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="312" y="302" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">20</text>
+<path d="M439 280v6" fill="none" stroke="#A8B8AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="439" y="302" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">30</text>
+<path d="M566 280v6" fill="none" stroke="#A8B8AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="566" y="302" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">40</text>
+<path d="M693 280v6" fill="none" stroke="#A8B8AF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="693" y="302" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">50</text>
+<path d="M648.55 350V277" fill="none" stroke="#71D6A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="634.55" y="329" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#71D6A8" text-anchor="end">the code finds the first “Arm” at 45 to 48</text>
+<rect x="32" y="350" width="776" height="74" rx="10" fill="#1B2621" stroke="#2B3B33" stroke-width="1"/>
+<text x="48" y="378" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#EDF5F0">Ask for the quote</text>
+<text x="48" y="404" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0">"text": "Arm", "occurrence": 1</text>
+<text x="792" y="378" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#71D6A8" text-anchor="end">0 of 77 names rejected</text>
+<text x="792" y="404" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#EDF5F0" text-anchor="end">F1 0.656</text>
+</svg>

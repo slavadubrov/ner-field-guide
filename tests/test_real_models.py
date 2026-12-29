@@ -1,6 +1,6 @@
 """Opt-in checks against the real pinned weights: no downloads, no paid calls.
 
-Download the checkpoints once (see README), then run:
+Download the checkpoints once (`make examples MODEL=...`), then run:
     NER_LOCAL_CHECKS=1 HF_HUB_OFFLINE=1 uv run --all-extras \
         python -m unittest tests.test_real_models -v
 A checkpoint missing from the local cache fails the test; it is not skipped.

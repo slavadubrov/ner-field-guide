@@ -2,9 +2,14 @@
 
 These match sections of the
 [article](https://slavadubrov.com/blog/2026/04/02/ner-guide/). Commands assume
-`uv sync --locked --all-extras` has run; model commands need `--download` once.
+`uv sync --all-extras` has run; model commands need `--download` once.
 
 ## LLM annotations and training input (paid, opt-in)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="diagrams/quote-not-offset.dark.svg">
+  <img alt="Two ways to ask gpt-6-luna for the position of Arm in one sentence. Asked for start and end, it writes 41 and 44, but these characters are the word of, and the code rejects 65 of 70 names, F1 0.065. Asked for the quote, it writes Arm, occurrence 1, the code finds it at 45 to 48 and rejects 0 of 77 names, F1 0.656." src="diagrams/quote-not-offset.svg" width="840">
+</picture>
 
 `ner_demo.teacher` sends one Chat Completions request with a strict JSON Schema.
 The model quotes each entity exactly and says which appearance of the quote it
@@ -73,8 +78,8 @@ entities. This export and quantization recipe was validated only for this
 checkpoint. Other registry models need their own parity and recall check before
 anyone should rely on an ONNX package of them.
 
-Results are in the README. See also
-[ONNX Runtime quantization](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html).
+The results are in [results.md](results.md#onnx-fp32-and-int8-gliner-baseline-only).
+See also [ONNX Runtime quantization](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html).
 
 ## Streaming PII buffering
 
